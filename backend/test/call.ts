@@ -2,13 +2,13 @@ import { Context } from 'commoneventframework'
 import { LambdaEvent } from 'commoneventframework/dist/types/commonEvent'
 import { handler } from '../src/index'
 
-export async function call(method: string, path: string) {
+export async function call(method: string, path: string, { cookie }: { cookie?: string } = {}) {
   const event = {
     version: 'commonEvent',
     method,
     path,
     body: '',
-    headers: {},
+    headers: cookie ? { cookie } : {},
     queryStringParameters: {},
     pathParameters: {},
   } as unknown as LambdaEvent

@@ -6,4 +6,5 @@ function required(key: string): string {
 
 export const config = {
   databaseUrl: () => required('DATABASE_URL'),
+  jwtSecret: () => required('JWT_SECRET'),
 }
