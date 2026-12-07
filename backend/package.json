@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "db:migrate": "typeorm-ts-node-commonjs migration:run -d src/db/cli.ts",
     "db:migration:generate": "typeorm-ts-node-commonjs migration:generate -d src/db/cli.ts",
+    "db:seed": "ts-node src/db/seed.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint ."
@@ -16,6 +17,7 @@
   "license": "UNLICENSED",
   "type": "commonjs",
   "dependencies": {
+    "bcryptjs": "^3.0.3",
     "commoneventframework": "^1.0.21",
     "pg": "^8.23.1",
     "typeorm": "^1.1.4",

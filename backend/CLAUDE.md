@@ -31,3 +31,4 @@
   `foreignKeyConstraintName`), never leave TypeORM's hashed names.
 - A decision sets `decided_by_id` (null for the automatic rejection) and `decided_at`;
   `vacation_requests_decision_recorded` checks them against the status.
+- `npm run db:seed` truncates with `RESTART IDENTITY` so demo user ids stay stable.

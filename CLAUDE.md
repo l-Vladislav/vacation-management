@@ -31,7 +31,7 @@ If something is not in the brief or in the 5 chosen features, ask first.
 | Test | `npm test` |
 | Types | `npm run typecheck` |
 | Lint/format | `npm run lint`, `npm run format:check` |
-| DB | `npm run db:migrate` |
+| DB | `npm run db:migrate`, `npm run db:seed` |
 
 Run tests, types and lint in the touched folder before every commit.
 Hooks do part of it: `.claude/hooks/after-edit.sh` formats and lints each edited file, `.claude/hooks/before-stop.sh` runs tests and
