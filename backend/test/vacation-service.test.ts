@@ -274,16 +274,19 @@ describe('email notifications', () => {
     })
   })
 
-  it('do not fail a saved action when the mail cannot be sent', async () => {
+  it('do not fail a saved action when a notification fails', async () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
     mailFails = true
     const request = await submit(alice, '2026-12-10', '2026-12-11')
     await expect(service.approve(victor, request.id)).resolves.toMatchObject({
       statusId: statuses.approved,
     })
-    vi.spyOn(directory, 'findValidators').mockRejectedValueOnce(new Error('Database is down'))
+    const lookup = vi
+      .spyOn(directory, 'findValidators')
+      .mockRejectedValue(new Error('Database is down'))
     await expect(submit(bob, '2026-12-10', '2026-12-11')).resolves.toBeDefined()
     expect(logged).toHaveBeenCalledTimes(3)
+    lookup.mockRestore()
     logged.mockRestore()
   })
 })
