@@ -73,9 +73,9 @@ describe('PostgreSQL and TypeORM', () => {
     expect(results.filter((result) => result !== null)).toHaveLength(1)
   })
 
-  it('returns dates as plain strings', async () => {
+  it('returns dates as plain strings and finds requests that overlap a range', async () => {
     const { id } = await requests.create(request('2099-03-30', '2099-04-02'))
-    const found = await requests.findByUser(owner.id)
+    const found = await requests.findActiveInRange('2099-04-01', '2099-04-30')
     expect(found.find((r) => r.id === id)).toMatchObject({
       startDate: '2099-03-30',
       endDate: '2099-04-02',

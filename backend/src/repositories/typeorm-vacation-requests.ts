@@ -1,4 +1,11 @@
-import { In, QueryFailedError, type DataSource, type Repository } from 'typeorm'
+import {
+  In,
+  LessThanOrEqual,
+  MoreThanOrEqual,
+  QueryFailedError,
+  type DataSource,
+  type Repository,
+} from 'typeorm'
 import { statuses, type StatusId } from '../entities/status'
 import { VacationRequest } from '../entities/vacation-request'
 import { ConflictError } from '../errors'
@@ -49,6 +56,18 @@ export class TypeOrmVacationRequests implements VacationRequestRepository {
 
   findActiveByUser(userId: number) {
     return this.#repository.findBy({ userId, statusId: In(active) })
+  }
+
+  findActiveInRange(from: string, to: string) {
+    return this.#repository.find({
+      where: {
+        statusId: In(active),
+        startDate: LessThanOrEqual(to),
+        endDate: MoreThanOrEqual(from),
+      },
+      relations: { user: true },
+      order: { startDate: 'ASC', id: 'ASC' },
+    })
   }
 
   async findPage({ statusId, userId, page }: ListFilter) {
