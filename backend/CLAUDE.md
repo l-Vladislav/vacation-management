@@ -12,6 +12,9 @@
 - After editing `root.yaml`, run `npm run codegen`. Never edit `src/generated/`.
 - `src/index.ts` is ours (from the CEF template): awaits the parser, hides CEF built-in routes except `/doc`,
   maps errors to `{ "error": string }`.
+- Scheduled work is a route called by a Lambda direct invoke (`{ path, body }`, CEF maps it to `PUT path`).
+  Its parser accepts only `event.version === 'invokeEvent'`, so HTTP gets 404. Locally `index.ts --local` sends
+  the event every minute in place of the EventBridge schedule.
 - CEF quirks: the body is a raw string (`readJson`), query values are not URL-decoded, the port is `process.argv[3]` (default 8888).
 
 ## Services and errors

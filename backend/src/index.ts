@@ -15,7 +15,7 @@ import {
   startDevServer,
 } from 'commoneventframework'
 import path from 'node:path'
-import { LambdaEvent } from 'commoneventframework/dist/types/commonEvent'
+import { InvokeEvent, LambdaEvent } from 'commoneventframework/dist/types/commonEvent'
 import { HandlerFn, InputParserFn } from './handlers/types'
 import { toErrorResponse } from './http/error-response'
 
@@ -55,6 +55,12 @@ export const handler = async (
   }
 }
 
+const rejectUnanswered: InvokeEvent = { path: '/jobs/reject-unanswered', body: {} }
+
 if (process.argv.includes('--local')) {
   startDevServer(handler)
+  // Stands in for the EventBridge schedule that invokes the Lambda in AWS.
+  const runScheduledJob = () => void handler(rejectUnanswered, {} as Context)
+  runScheduledJob()
+  setInterval(runScheduledJob, 60_000)
 }

@@ -41,6 +41,7 @@ export interface VacationRequestRepository {
   findActiveInRange(from: string, to: string): Promise<VacationRequest[]>
   create(request: NewRequest): Promise<VacationRequest>
   updatePending(id: number, changes: PendingChanges): Promise<VacationRequest | null>
+  findPendingStartingBy(date: string): Promise<VacationRequest[]>
 }
 
 export const overlapMessage = 'These dates overlap another of your requests'
@@ -149,8 +150,24 @@ export class VacationService {
     return requests.map((request) => ({ ...request, risk: null }))
   }
 
+  async rejectUnanswered(): Promise<number> {
+    const changes = {
+      statusId: statuses.rejected,
+      comment: 'No decision before the start date',
+      decidedAt: new Date(),
+    }
+    let rejected = 0
+    for (const request of await this.#requests.findPendingStartingBy(this.#today())) {
+      if (await this.#requests.updatePending(request.id, changes)) rejected++
+    }
+    return rejected
+  }
+
   async #decide(user: AuthUser, id: number, statusId: StatusId, comment: string | null) {
-    await this.#find(id)
+    const request = await this.#find(id)
+    if (request.statusId !== statuses.pending) throw new ConflictError(notPendingToDecide)
+    if (statusId === statuses.approved && request.startDate <= this.#today())
+      throw new ConflictError('A request cannot be approved on or after its start date')
     const decision = { statusId, comment, decidedById: user.id, decidedAt: new Date() }
     return this.#updatePending(id, decision, notPendingToDecide)
   }

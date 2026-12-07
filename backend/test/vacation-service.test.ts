@@ -162,6 +162,30 @@ describe('calendar', () => {
   })
 })
 
+describe('requests with no decision', () => {
+  it('cannot be approved once their start date comes and are rejected with a comment', async () => {
+    const due = await submit(alice, '2026-12-10', '2026-12-11')
+    const approved = await submit(bob, '2026-12-10', '2026-12-10')
+    await service.approve(victor, approved.id)
+    await submit(carol, '2026-12-14', '2026-12-14')
+
+    today = '2026-12-10'
+    await expect(service.approve(victor, due.id)).rejects.toThrow(
+      'A request cannot be approved on or after its start date',
+    )
+    expect(await service.rejectUnanswered()).toBe(1)
+    expect(await service.listMine(alice)).toMatchObject([
+      {
+        id: due.id,
+        statusId: statuses.rejected,
+        comment: 'No decision before the start date',
+        decidedById: null,
+      },
+    ])
+    expect(await service.listMine(carol)).toMatchObject([{ statusId: statuses.pending }])
+  })
+})
+
 describe('own features', () => {
   it('a substitute is a colleague from the department who is not away on the same dates', async () => {
     const withSubstitute = (substituteId: number) =>
