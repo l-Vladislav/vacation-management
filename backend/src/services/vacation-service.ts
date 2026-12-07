@@ -52,6 +52,8 @@ const maxCalendarDays = 62
 const notPendingToChange = 'Only pending requests can be changed'
 const notPendingToDecide = 'Only pending requests can be approved or rejected'
 const decideMessage = 'Only validators can approve or reject requests'
+const startedToApprove = 'A request cannot be approved on or after its start date'
+export const unansweredComment = 'No decision before the start date'
 
 type DateRange = { startDate: string; endDate: string }
 
@@ -77,14 +79,14 @@ export class VacationService {
   readonly #requests: VacationRequestRepository
   readonly #users: Pick<UserFinder, 'findById'>
   readonly #coverage: Pick<CoverageService, 'risk'>
-  readonly #notifications: NotificationService
+  readonly #notifications: Pick<NotificationService, 'requestSubmitted' | 'requestDecided'>
   readonly #today: () => string
 
   constructor(
     requests: VacationRequestRepository,
     users: Pick<UserFinder, 'findById'>,
     coverage: Pick<CoverageService, 'risk'>,
-    notifications: NotificationService,
+    notifications: Pick<NotificationService, 'requestSubmitted' | 'requestDecided'>,
     today: () => string,
   ) {
     this.#requests = requests
@@ -159,7 +161,7 @@ export class VacationService {
   async rejectUnanswered(): Promise<number> {
     const changes = {
       statusId: statuses.rejected,
-      comment: 'No decision before the start date',
+      comment: unansweredComment,
       decidedAt: new Date(),
     }
     let rejected = 0
@@ -176,7 +178,7 @@ export class VacationService {
     const request = await this.#find(id)
     if (request.statusId !== statuses.pending) throw new ConflictError(notPendingToDecide)
     if (statusId === statuses.approved && request.startDate <= this.#today())
-      throw new ConflictError('A request cannot be approved on or after its start date')
+      throw new ConflictError(startedToApprove)
     const decision = { statusId, comment, decidedById: user.id, decidedAt: new Date() }
     const saved = await this.#updatePending(id, decision, notPendingToDecide)
     await this.#notifications.requestDecided(saved)
