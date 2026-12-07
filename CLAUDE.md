@@ -2,7 +2,7 @@
 
 TravelFactory take-home: Vacation Management App. Two independent folders, each with its own `package.json`:
 `backend/` (Node.js on the Common Event Framework, TypeORM, PostgreSQL) and `frontend/` (Vue 3, Vue Router, Pinia, Axios, shadcn-vue, Tailwind).
-Folder rules: `backend/CLAUDE.md`. Procedures: `/add-migration`.
+Folder rules: `backend/CLAUDE.md`, `frontend/CLAUDE.md`. Procedures: `/add-migration`.
 
 ## Main rule
 
@@ -25,17 +25,22 @@ If something is not in the brief or in the 5 chosen features, ask first.
 
 ## Commands
 
-| | backend |
-|---|---|
-| Run | `npm run dev` (:8888, Swagger at `/doc`) |
-| Test | `npm test` |
-| Types | `npm run typecheck` |
-| Lint/format | `npm run lint`, `npm run format:check` |
-| DB | `npm run db:migrate`, `npm run db:seed` |
+| | backend | frontend |
+|---|---|---|
+| Run | `npm run dev` (:8888, Swagger at `/doc`) | `npm run dev` (:5173, proxies `/api` to :8888) |
+| Test | `npm test` | `npm run test:unit -- --run` |
+| Types | `npm run typecheck` | `npm run type-check` |
+| Lint/format | `npm run lint`, `npm run format:check` | `npm run lint`, `npm run format:check` |
+| DB | `npm run db:migrate`, `npm run db:seed` | |
 
 Run tests, types and lint in the touched folder before every commit.
 Hooks do part of it: `.claude/hooks/after-edit.sh` formats and lints each edited file, `.claude/hooks/before-stop.sh` runs tests and
 type checks in touched folders before a turn ends. Before a commit, run the `reviewer` agent (`.claude/agents/reviewer.md`).
+
+## Auth
+
+- `POST /auth/login` sets the JWT in an `HttpOnly; SameSite=Strict` cookie (`Secure` in production). `POST /auth/logout` clears it.
+- The frontend never sees the token. It restores the user with `GET /auth/me` on start.
 
 ## Tests
 
