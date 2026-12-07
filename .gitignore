@@ -1,0 +1,18 @@
+# Assignment brief, kept locally
+brief/
+
+node_modules/
+*.log
+
+.env
+.env.*
+!.env.example
+
+.claude/settings.local.json
+CLAUDE.local.md
+
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.claude/hooks/.touched

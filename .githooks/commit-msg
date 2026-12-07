@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Checks a commit message: "<prefix>: <summary>", and a body for feat and fix.
+msg="$(grep -v '^#' "$1")"
+subject="$(printf '%s\n' "$msg" | head -n 1)"
+second="$(printf '%s\n' "$msg" | sed -n 2p)"
+body="$(printf '%s\n' "$msg" | tail -n +3 | grep -v '^[[:space:]]*$')"
+
+fail() {
+  echo "commit-msg: $1" >&2
+  echo "  $subject" >&2
+  exit 1
+}
+
+[[ "$subject" =~ ^(feat|fix|chore|docs|test):\ [a-z0-9] ]] ||
+  fail 'the subject must be "<feat|fix|chore|docs|test>: <lowercase summary>"'
+[[ "$subject" != *. ]] || fail 'the subject must not end with a period'
+((${#subject} <= 72)) || fail 'the subject must be 72 characters or fewer'
+[ -z "$second" ] || fail 'the second line must be blank'
+if [[ "$subject" =~ ^(feat|fix): ]]; then
+  [ -n "$body" ] || fail 'feat and fix commits need a body that explains why'
+fi
+exit 0
