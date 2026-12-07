@@ -1,11 +1,13 @@
 import { invalidSession, requireRole, type AuthUser } from '../auth/auth-user'
 import { roles } from '../entities/role'
+import type { Department } from '../entities/department'
 import type { User } from '../entities/user'
 import { UnauthorizedError } from '../errors'
 
 export interface UserFinder {
   findById(id: number): Promise<User | null>
   findRequesters(): Promise<User[]>
+  findDepartments(): Promise<Department[]>
 }
 
 export class UserService {
@@ -24,6 +26,10 @@ export class UserService {
   async listRequesters(user: AuthUser): Promise<User[]> {
     requireRole(user, roles.validator, 'Only validators can list requesters')
     return this.#users.findRequesters()
+  }
+
+  listDepartments(): Promise<Department[]> {
+    return this.#users.findDepartments()
   }
 
   async listColleagues(user: AuthUser): Promise<User[]> {

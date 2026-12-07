@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { api, errorMessage } from '@/api/client'
-import { roles, statuses, type CalendarEntry, type StatusId } from '@/api/types'
+import { roles, statuses, type CalendarEntry, type Department, type StatusId } from '@/api/types'
+import OutTodayAndNext from '@/components/OutTodayAndNext.vue'
 import RejectDialog from '@/components/RejectDialog.vue'
 import RiskNote from '@/components/RiskNote.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
@@ -28,6 +29,10 @@ const selected = ref<CalendarEntry | null>(null)
 const rejectOpen = ref(false)
 const actionError = ref('')
 const busy = ref(false)
+const departments = ref<Department[]>([])
+const departmentId = ref<number | ''>('')
+const departmentsError = ref('')
+const outTodayAndNext = useTemplateRef('outTodayAndNext')
 
 const weeks = computed(() =>
   view.value === 'month' ? monthWeeks(anchor.value) : [weekDays(anchor.value)],
@@ -58,13 +63,26 @@ const { data, loading, error, reload } = useLoader(async (signal) => {
 })
 watch(weeks, reload, { immediate: true })
 
+onMounted(async () => {
+  try {
+    departments.value = (await api.get<Department[]>('/departments')).data
+  } catch (e) {
+    departmentsError.value = errorMessage(e)
+  }
+})
+
 const approvedClass = 'bg-emerald-100 text-emerald-900'
 const pendingClass = 'bg-amber-100 text-amber-900'
 const entryClass = (statusId: StatusId) =>
   statusId === statuses.approved ? approvedClass : pendingClass
 
+const shown = computed(() =>
+  (data.value ?? []).filter(
+    (request) => departmentId.value === '' || request.departmentId === departmentId.value,
+  ),
+)
 const onDay = (day: string) =>
-  (data.value ?? []).filter((request) => request.startDate <= day && day <= request.endDate)
+  shown.value.filter((request) => request.startDate <= day && day <= request.endDate)
 
 function shift(delta: number) {
   anchor.value =
@@ -88,7 +106,7 @@ async function decide(request: CalendarEntry, action: 'approve' | 'reject', comm
   } finally {
     busy.value = false
   }
-  await reload()
+  await Promise.all([reload(), outTodayAndNext.value?.reload()])
   if (selected.value) selected.value = data.value?.find((entry) => entry.id === request.id) ?? null
   if (selected.value?.statusId !== statuses.pending) rejectOpen.value = false
 }
@@ -98,6 +116,16 @@ async function decide(request: CalendarEntry, action: 'approve' | 'reject', comm
   <section class="grid gap-4">
     <div class="flex items-center gap-2">
       <h1 class="mr-auto text-xl font-semibold">Team calendar: {{ title }}</h1>
+      <NativeSelect v-model="departmentId" aria-label="Department">
+        <NativeSelectOption value="">All departments</NativeSelectOption>
+        <NativeSelectOption
+          v-for="department in departments"
+          :key="department.id"
+          :value="department.id"
+        >
+          {{ department.name }}
+        </NativeSelectOption>
+      </NativeSelect>
       <NativeSelect v-model="view" aria-label="View">
         <NativeSelectOption value="month">Month</NativeSelectOption>
         <NativeSelectOption value="week">Week</NativeSelectOption>
@@ -106,6 +134,8 @@ async function decide(request: CalendarEntry, action: 'approve' | 'reject', comm
       <Button variant="outline" size="sm" @click="anchor = today">Today</Button>
       <Button variant="outline" size="sm" @click="shift(1)">Next</Button>
     </div>
+    <p v-if="departmentsError" class="text-sm text-destructive">{{ departmentsError }}</p>
+    <OutTodayAndNext ref="outTodayAndNext" :department-id="departmentId" />
     <div class="flex gap-2 text-sm">
       <span class="rounded px-2" :class="approvedClass">Approved</span>
       <span class="rounded px-2" :class="pendingClass">Pending</span>
@@ -152,8 +182,8 @@ async function decide(request: CalendarEntry, action: 'approve' | 'reject', comm
         </div>
       </template>
     </div>
-    <p v-if="data && !data.length && !error" class="text-muted-foreground">
-      Nobody is on vacation this {{ view }}.
+    <p v-if="data && !shown.length && !error" class="text-muted-foreground">
+      Nobody{{ departmentId === '' ? '' : ' in this department' }} is on vacation this {{ view }}.
     </p>
 
     <Dialog v-model:open="detailsOpen">

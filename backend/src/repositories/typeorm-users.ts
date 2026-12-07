@@ -1,4 +1,5 @@
 import type { DataSource, Repository } from 'typeorm'
+import { Department } from '../entities/department'
 import { roles } from '../entities/role'
 import { User } from '../entities/user'
 import type { UserLookup } from '../services/auth-service'
@@ -7,9 +8,11 @@ import type { UserFinder } from '../services/user-service'
 
 export class TypeOrmUsers implements UserLookup, UserFinder, DepartmentUsers {
   readonly #repository: Repository<User>
+  readonly #departments: Repository<Department>
 
   constructor(dataSource: DataSource) {
     this.#repository = dataSource.getRepository(User)
+    this.#departments = dataSource.getRepository(Department)
   }
 
   findById(id: number) {
@@ -26,5 +29,9 @@ export class TypeOrmUsers implements UserLookup, UserFinder, DepartmentUsers {
 
   findRequesters() {
     return this.#repository.find({ where: { roleId: roles.requester }, order: { name: 'ASC' } })
+  }
+
+  findDepartments() {
+    return this.#departments.find({ order: { name: 'ASC' } })
   }
 }

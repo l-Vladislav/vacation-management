@@ -30,6 +30,7 @@ export class HandlerRegistry {
 			"handlers/requests#risk": __cef_handlers_requests.risk,
 			"handlers/requests#update": __cef_handlers_requests.update,
 			"handlers/users#listColleagues": __cef_handlers_users.listColleagues,
+			"handlers/users#listDepartments": __cef_handlers_users.listDepartments,
 			"handlers/users#listRequesters": __cef_handlers_users.listRequesters,
 			"handlers/users#me": __cef_handlers_users.me,
 		});

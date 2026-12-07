@@ -15,6 +15,10 @@ export function addDays(iso: string, days: number): string {
   return toIso(new Date(Date.parse(iso) + days * dayMs))
 }
 
+export function daysBetween(from: string, to: string): number {
+  return (Date.parse(to) - Date.parse(from)) / dayMs
+}
+
 export function addMonths(iso: string, months: number): string {
   const date = new Date(iso)
   date.setUTCMonth(date.getUTCMonth() + months, 1)

@@ -198,6 +198,15 @@ paths:
         '200': { description: Colleagues }
         '401': { description: Not logged in }
 
+  /departments:
+    get:
+      x-handler: handlers/users#listDepartments
+      x-inputParser: handlers/auth#parseUser
+      summary: All departments, for the calendar filter
+      responses:
+        '200': { description: Departments }
+        '401': { description: Not logged in }
+
   /calendar:
     get:
       x-handler: handlers/requests#calendar
