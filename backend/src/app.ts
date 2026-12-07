@@ -20,7 +20,7 @@ async function createServices(): Promise<Services> {
   return {
     auth: new AuthService(users, getTokens()),
     users: new UserService(users),
-    vacations: new VacationService(new TypeOrmVacationRequests(dataSource), today),
+    vacations: new VacationService(new TypeOrmVacationRequests(dataSource), users, today),
   }
 }
 

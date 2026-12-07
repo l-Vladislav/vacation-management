@@ -27,6 +27,7 @@ export class HandlerRegistry {
 			"handlers/requests#parseUpdate": __cef_handlers_requests.parseUpdate,
 			"handlers/requests#reject": __cef_handlers_requests.reject,
 			"handlers/requests#update": __cef_handlers_requests.update,
+			"handlers/users#listColleagues": __cef_handlers_users.listColleagues,
 			"handlers/users#listRequesters": __cef_handlers_users.listRequesters,
 			"handlers/users#me": __cef_handlers_users.me,
 		});

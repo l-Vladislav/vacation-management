@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { AuthUser } from '../src/auth/auth-user'
 import { roles } from '../src/entities/role'
 import { statuses } from '../src/entities/status'
+import type { User } from '../src/entities/user'
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../src/errors'
 import { VacationService } from '../src/services/vacation-service'
 import { InMemoryRequests } from './in-memory-requests'
@@ -9,13 +10,21 @@ import { InMemoryRequests } from './in-memory-requests'
 const alice: AuthUser = { id: 1, roleId: roles.requester }
 const bob: AuthUser = { id: 2, roleId: roles.requester }
 const victor: AuthUser = { id: 3, roleId: roles.validator }
+const carol: AuthUser = { id: 4, roleId: roles.requester }
+const users = [
+  { ...alice, name: 'Alice', departmentId: 1 },
+  { ...bob, name: 'Bob', departmentId: 1 },
+  { ...victor, name: 'Victor', departmentId: 2 },
+  { ...carol, name: 'Carol', departmentId: 1 },
+] as User[]
+const directory = { findById: async (id: number) => users.find((u) => u.id === id) ?? null }
 
 let service: VacationService
 let today: string
 
 beforeEach(() => {
   today = '2026-12-07'
-  service = new VacationService(new InMemoryRequests(), () => today)
+  service = new VacationService(new InMemoryRequests(), directory, () => today)
 })
 
 const submit = (user: AuthUser, startDate: string, endDate: string) =>
@@ -138,5 +147,17 @@ describe('calendar', () => {
     await expect(service.calendar('2026-12-01', '2027-01-31')).resolves.toBeDefined()
     await expect(service.calendar('2026-12-01', '2027-02-01')).rejects.toThrow(ValidationError)
     await expect(service.calendar('2026-12-02', '2026-12-01')).rejects.toThrow(ValidationError)
+  })
+})
+
+describe('own features', () => {
+  it('a substitute is a colleague from the department who is not away on the same dates', async () => {
+    const withSubstitute = (substituteId: number) =>
+      service.create(alice, { startDate: '2026-12-10', endDate: '2026-12-11', substituteId })
+    await expect(withSubstitute(alice.id)).rejects.toThrow(ValidationError)
+    await expect(withSubstitute(victor.id)).rejects.toThrow(ValidationError)
+    await submit(bob, '2026-12-11', '2026-12-12')
+    await expect(withSubstitute(bob.id)).rejects.toThrow('Bob is on vacation on these dates')
+    await expect(withSubstitute(carol.id)).resolves.toMatchObject({ substituteId: carol.id })
   })
 })

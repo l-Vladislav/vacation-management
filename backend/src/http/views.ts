@@ -21,6 +21,8 @@ export const toRequestView = (request: VacationRequest) => ({
   startDate: request.startDate,
   endDate: request.endDate,
   reason: request.reason,
+  substituteId: request.substituteId,
+  substituteName: request.substitute?.name ?? null,
   statusId: request.statusId,
   comment: request.comment,
   decidedByName: request.decidedBy?.name ?? null,
@@ -32,5 +34,6 @@ export const toCalendarView = (request: VacationRequest) => ({
   startDate: request.startDate,
   endDate: request.endDate,
   days: countDays(request.startDate, request.endDate),
+  substituteName: request.substitute?.name ?? null,
   statusId: request.statusId,
 })

@@ -15,6 +15,7 @@ const { pending, approved, rejected } = statuses
 
 @Entity('vacation_requests')
 @Check('vacation_requests_dates_in_order', `"end_date" >= "start_date"`)
+@Check('vacation_requests_substitute_not_self', `"substitute_id" <> "user_id"`)
 @Check(
   'vacation_requests_rejection_has_comment',
   `"status_id" <> ${rejected} OR ("comment" IS NOT NULL AND btrim("comment") <> '')`,
@@ -46,6 +47,16 @@ export class VacationRequest {
 
   @Column('varchar', { length: 500, nullable: true })
   reason!: string | null
+
+  @Column('int', { name: 'substitute_id', nullable: true })
+  substituteId!: number | null
+
+  @ManyToOne(() => User, { onDelete: 'RESTRICT' })
+  @JoinColumn({
+    name: 'substitute_id',
+    foreignKeyConstraintName: 'vacation_requests_substitute_id_fkey',
+  })
+  substitute?: User | null
 
   @Column('int', { name: 'status_id', default: pending })
   statusId!: StatusId

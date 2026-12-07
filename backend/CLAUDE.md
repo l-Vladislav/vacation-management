@@ -37,7 +37,7 @@
   lowercase emails, `varchar(500)` for `reason` and `comment`.
 - Roles, statuses and departments are tables referenced by foreign keys. Role and status ids are fixed
   (`roles` in `src/entities/role.ts`, `statuses` in `src/entities/status.ts`) and inserted by the initial migration.
-- Deleting a user with requests or decisions is refused (`RESTRICT`): the vacation history stays.
+- Deleting a user with requests, decisions or substitutions is refused (`RESTRICT`): the vacation history stays.
 - Constraint names follow PostgreSQL: `<table>_pkey`, `<table>_<column>_key`, `<table>_<column>_fkey`, and
   `<table>_<rule>` for CHECK and EXCLUDE. Set them in the entity (`primaryKeyConstraintName`, `@Unique`,
   `foreignKeyConstraintName`), never leave TypeORM's hashed names.

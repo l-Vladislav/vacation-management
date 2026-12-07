@@ -26,6 +26,8 @@ export type VacationRequest = {
   startDate: string
   endDate: string
   reason: string | null
+  substituteId: number | null
+  substituteName: string | null
   statusId: StatusId
   comment: string | null
   decidedByName: string | null
@@ -37,9 +39,15 @@ export type CalendarEntry = {
   startDate: string
   endDate: string
   days: number
+  substituteName: string | null
   statusId: StatusId
 }
 
-export type RequestForm = { startDate: string; endDate: string; reason: string }
+export type RequestForm = {
+  startDate: string
+  endDate: string
+  reason: string
+  substituteId: number | null
+}
 
 export type Page<T> = { items: T[]; total: number; pageSize: number }

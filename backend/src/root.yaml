@@ -11,6 +11,8 @@ components:
         startDate: { type: string, format: date, example: '2026-12-20' }
         endDate: { type: string, format: date, example: '2026-12-24' }
         reason: { type: string, maxLength: 500 }
+        substituteId:
+          { type: integer, nullable: true, description: A colleague from the same department }
   securitySchemes:
     session:
       type: apiKey
@@ -91,10 +93,10 @@ paths:
             schema: { $ref: '#/components/schemas/RequestBody' }
       responses:
         '201': { description: Created }
-        '400': { description: Invalid dates }
+        '400': { description: Invalid dates or substitute }
         '401': { description: Not logged in }
         '403': { description: Only requesters }
-        '409': { description: Overlaps another request }
+        '409': { description: Overlaps another request, or the substitute is away }
 
   /requests/:id:
     put:
@@ -108,11 +110,11 @@ paths:
             schema: { $ref: '#/components/schemas/RequestBody' }
       responses:
         '200': { description: Updated }
-        '400': { description: Invalid dates or id }
+        '400': { description: Invalid dates, substitute or id }
         '401': { description: Not logged in }
         '403': { description: Not the owner }
         '404': { description: Request not found }
-        '409': { description: Not pending, or overlaps another request }
+        '409': { description: Not pending, overlaps another request, or the substitute is away }
 
   /requests/:id/cancel:
     post:
@@ -171,6 +173,15 @@ paths:
         '200': { description: Requesters }
         '401': { description: Not logged in }
         '403': { description: Only validators }
+
+  /users/colleagues:
+    get:
+      x-handler: handlers/users#listColleagues
+      x-inputParser: handlers/auth#parseUser
+      summary: Requesters of the same department, to choose a substitute
+      responses:
+        '200': { description: Colleagues }
+        '401': { description: Not logged in }
 
   /calendar:
     get:

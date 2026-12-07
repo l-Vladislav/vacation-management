@@ -166,6 +166,10 @@ async function decide(request: CalendarEntry, action: 'approve' | 'reject', comm
           <dd>{{ formatDate(selected.startDate) }} - {{ formatDate(selected.endDate) }}</dd>
           <dt>Days</dt>
           <dd>{{ selected.days }}</dd>
+          <template v-if="selected.substituteName">
+            <dt>Substitute</dt>
+            <dd>{{ selected.substituteName }}</dd>
+          </template>
           <dt>Status</dt>
           <dd><StatusBadge :status-id="selected.statusId" /></dd>
         </dl>

@@ -133,6 +133,7 @@ async function decide(request: VacationRequest, action: 'approve' | 'reject', co
           <TableRow>
             <TableHead>Employee</TableHead>
             <TableHead>Dates</TableHead>
+            <TableHead>Substitute</TableHead>
             <TableHead>Status</TableHead>
             <TableHead>Reason / comment</TableHead>
             <TableHead />
@@ -144,6 +145,7 @@ async function decide(request: VacationRequest, action: 'approve' | 'reject', co
             <TableCell>
               {{ formatDate(request.startDate) }} - {{ formatDate(request.endDate) }}
             </TableCell>
+            <TableCell>{{ request.substituteName }}</TableCell>
             <TableCell>
               <StatusBadge :status-id="request.statusId" />
               <DecisionNote :request="request" />
