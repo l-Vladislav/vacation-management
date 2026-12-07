@@ -36,9 +36,12 @@ export type VacationRequest = {
 
 export type Risk = { size: number; maxOff: number; substituteOff: boolean; atRisk: boolean }
 
+export type Department = { id: number; name: string }
+
 export type CalendarEntry = {
   id: number
   userName: string
+  departmentId: number | null
   startDate: string
   endDate: string
   days: number
