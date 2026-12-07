@@ -15,6 +15,9 @@
 - Scheduled work is a route called by a Lambda direct invoke (`{ path, body }`, CEF maps it to `PUT path`).
   Its parser accepts only `event.version === 'invokeEvent'`, so HTTP gets 404. Locally `index.ts --local` sends
   the event every minute in place of the EventBridge schedule.
+- Emails belong to the notifications feature: `VacationService` calls `NotificationService`, which sends through a
+  `Mailer`. Validators hear about new requests, requesters about decisions (manual or automatic).
+  Locally `consoleMailer` prints the mails to the backend console. A failed mail is logged, never thrown: the action is already saved.
 - CEF quirks: the body is a raw string (`readJson`), query values are not URL-decoded, the port is `process.argv[3]` (default 8888).
 
 ## Services and errors

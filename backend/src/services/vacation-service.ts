@@ -5,6 +5,7 @@ import { statuses, type StatusId } from '../entities/status'
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../errors'
 import type { Absence, CoverageService, Risk } from './coverage-service'
 import { addWorkingDays, countDays } from './dates'
+import type { NotificationService } from './notification-service'
 import type { UserFinder } from './user-service'
 
 export type RequestInput = {
@@ -76,17 +77,20 @@ export class VacationService {
   readonly #requests: VacationRequestRepository
   readonly #users: Pick<UserFinder, 'findById'>
   readonly #coverage: Pick<CoverageService, 'risk'>
+  readonly #notifications: NotificationService
   readonly #today: () => string
 
   constructor(
     requests: VacationRequestRepository,
     users: Pick<UserFinder, 'findById'>,
     coverage: Pick<CoverageService, 'risk'>,
+    notifications: NotificationService,
     today: () => string,
   ) {
     this.#requests = requests
     this.#users = users
     this.#coverage = coverage
+    this.#notifications = notifications
     this.#today = today
   }
 
@@ -95,7 +99,9 @@ export class VacationService {
     this.#checkDates(input)
     await this.#checkSubstitute(user, input)
     await this.#checkOverlap(user, input)
-    return this.#requests.create({ userId: user.id, ...toRecord(input) })
+    const created = await this.#requests.create({ userId: user.id, ...toRecord(input) })
+    await this.#notifications.requestSubmitted(created)
+    return created
   }
 
   dates(): { today: string; earliestStart: string } {
@@ -158,7 +164,10 @@ export class VacationService {
     }
     let rejected = 0
     for (const request of await this.#requests.findPendingStartingBy(this.#today())) {
-      if (await this.#requests.updatePending(request.id, changes)) rejected++
+      const saved = await this.#requests.updatePending(request.id, changes)
+      if (!saved) continue
+      await this.#notifications.requestDecided(saved)
+      rejected++
     }
     return rejected
   }
@@ -169,7 +178,9 @@ export class VacationService {
     if (statusId === statuses.approved && request.startDate <= this.#today())
       throw new ConflictError('A request cannot be approved on or after its start date')
     const decision = { statusId, comment, decidedById: user.id, decidedAt: new Date() }
-    return this.#updatePending(id, decision, notPendingToDecide)
+    const saved = await this.#updatePending(id, decision, notPendingToDecide)
+    await this.#notifications.requestDecided(saved)
+    return saved
   }
 
   async #updatePending(id: number, changes: PendingChanges, conflictMessage: string) {
