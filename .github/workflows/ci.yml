@@ -14,6 +14,8 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/vacations_ci
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -26,6 +28,16 @@ jobs:
       - run: npm run format:check
       - run: npm run typecheck
       - run: npm test
+      - name: Start PostgreSQL (preinstalled on the runner)
+        working-directory: /tmp
+        run: |
+          sudo systemctl start postgresql
+          sudo -u postgres psql -c "ALTER USER postgres PASSWORD 'postgres'"
+          sudo -u postgres createdb vacations_ci
+      - run: npm run db:migrate
+      - name: Check that the migrations match the entities
+        run: npm run db:migration:generate -- src/db/migrations/Pending --check
+      - run: npm run db:seed
 
   commit-messages:
     if: github.event_name == 'pull_request'
