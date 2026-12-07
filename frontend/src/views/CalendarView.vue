@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { api, errorMessage } from '@/api/client'
-import { roles, statuses, type CalendarEntry } from '@/api/types'
+import { roles, statuses, type CalendarEntry, type StatusId } from '@/api/types'
 import RejectDialog from '@/components/RejectDialog.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { Button } from '@/components/ui/button'
@@ -57,6 +57,11 @@ const { data, loading, error, reload } = useLoader(async (signal) => {
 })
 watch(weeks, reload, { immediate: true })
 
+const approvedClass = 'bg-emerald-100 text-emerald-900'
+const pendingClass = 'bg-amber-100 text-amber-900'
+const entryClass = (statusId: StatusId) =>
+  statusId === statuses.approved ? approvedClass : pendingClass
+
 const onDay = (day: string) =>
   (data.value ?? []).filter((request) => request.startDate <= day && day <= request.endDate)
 
@@ -83,6 +88,7 @@ async function decide(request: CalendarEntry, action: 'approve' | 'reject', comm
     busy.value = false
   }
   await reload()
+  if (selected.value) selected.value = data.value?.find((entry) => entry.id === request.id) ?? null
 }
 </script>
 
@@ -99,13 +105,15 @@ async function decide(request: CalendarEntry, action: 'approve' | 'reject', comm
       <Button variant="outline" size="sm" @click="shift(1)">Next</Button>
     </div>
     <div class="flex gap-2 text-sm">
-      <span class="rounded bg-emerald-100 px-2 text-emerald-900">Approved</span>
-      <span class="rounded border border-dashed border-amber-500 bg-amber-50 px-2 text-amber-900">
-        Pending
-      </span>
+      <span class="rounded px-2" :class="approvedClass">Approved</span>
+      <span class="rounded px-2" :class="pendingClass">Pending</span>
     </div>
 
+    <p v-if="actionError && !selected && !rejectOpen" class="text-sm text-destructive">
+      {{ actionError }}
+    </p>
     <p v-if="error" class="text-destructive">{{ error }}</p>
+    <p v-else-if="!data">Loading...</p>
     <div class="grid grid-cols-7 border-t border-l text-sm" :class="{ 'opacity-60': loading }">
       <div
         v-for="name in ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']"
@@ -134,11 +142,7 @@ async function decide(request: CalendarEntry, action: 'approve' | 'reject', comm
             v-for="request in onDay(day)"
             :key="request.id"
             class="mt-1 block w-full truncate rounded px-1 text-left text-xs"
-            :class="
-              request.statusId === statuses.approved
-                ? 'bg-emerald-100 text-emerald-900'
-                : 'border border-dashed border-amber-500 bg-amber-50 text-amber-900'
-            "
+            :class="entryClass(request.statusId)"
             @click="selected = request"
           >
             {{ request.userName }}
