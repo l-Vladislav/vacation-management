@@ -5,6 +5,7 @@ import { roles, statuses, type CalendarEntry } from '@/api/types'
 import RejectDialog from '@/components/RejectDialog.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { Button } from '@/components/ui/button'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import {
   Dialog,
   DialogContent,
@@ -14,27 +15,32 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { useLoader } from '@/composables/useLoader'
-import { addMonths, formatDate, monthWeeks } from '@/lib/dates'
+import { addDays, addMonths, formatDate, monthWeeks, weekDays } from '@/lib/dates'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
 const today = auth.user!.today
 const isValidator = auth.user!.roleId === roles.validator
 const anchor = ref(today)
+const view = ref<'month' | 'week'>('month')
 const selected = ref<CalendarEntry | null>(null)
 const rejectOpen = ref(false)
 const actionError = ref('')
 const busy = ref(false)
 
-const weeks = computed(() => monthWeeks(anchor.value))
-const title = computed(() =>
-  new Date(anchor.value).toLocaleDateString('en-GB', {
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }),
+const weeks = computed(() =>
+  view.value === 'month' ? monthWeeks(anchor.value) : [weekDays(anchor.value)],
 )
-const isOtherMonth = (day: string) => day.slice(0, 7) !== anchor.value.slice(0, 7)
+const title = computed(() => {
+  if (view.value === 'week') {
+    const days = weeks.value[0]!
+    return `${formatDate(days[0]!)} - ${formatDate(days[6]!)}`
+  }
+  const month = { month: 'long', year: 'numeric', timeZone: 'UTC' } as const
+  return new Date(anchor.value).toLocaleDateString('en-GB', month)
+})
+const isOtherMonth = (day: string) =>
+  view.value === 'month' && day.slice(0, 7) !== anchor.value.slice(0, 7)
 const detailsOpen = computed({
   get: () => selected.value !== null,
   set: (open) => {
@@ -53,6 +59,11 @@ watch(weeks, reload, { immediate: true })
 
 const onDay = (day: string) =>
   (data.value ?? []).filter((request) => request.startDate <= day && day <= request.endDate)
+
+function shift(delta: number) {
+  anchor.value =
+    view.value === 'month' ? addMonths(anchor.value, delta) : addDays(anchor.value, 7 * delta)
+}
 
 function startReject() {
   actionError.value = ''
@@ -79,9 +90,13 @@ async function decide(request: CalendarEntry, action: 'approve' | 'reject', comm
   <section class="grid gap-4">
     <div class="flex items-center gap-2">
       <h1 class="mr-auto text-xl font-semibold">Team calendar: {{ title }}</h1>
-      <Button variant="outline" size="sm" @click="anchor = addMonths(anchor, -1)">Previous</Button>
+      <NativeSelect v-model="view" aria-label="View">
+        <NativeSelectOption value="month">Month</NativeSelectOption>
+        <NativeSelectOption value="week">Week</NativeSelectOption>
+      </NativeSelect>
+      <Button variant="outline" size="sm" @click="shift(-1)">Previous</Button>
       <Button variant="outline" size="sm" @click="anchor = today">Today</Button>
-      <Button variant="outline" size="sm" @click="anchor = addMonths(anchor, 1)">Next</Button>
+      <Button variant="outline" size="sm" @click="shift(1)">Next</Button>
     </div>
     <div class="flex gap-2 text-sm">
       <span class="rounded bg-emerald-100 px-2 text-emerald-900">Approved</span>
@@ -103,8 +118,11 @@ async function decide(request: CalendarEntry, action: 'approve' | 'reject', comm
         <div
           v-for="day in week"
           :key="day"
-          class="min-h-24 border-r border-b p-1"
-          :class="{ 'text-muted-foreground': isOtherMonth(day) }"
+          class="border-r border-b p-1"
+          :class="[
+            view === 'week' ? 'min-h-48' : 'min-h-24',
+            { 'text-muted-foreground': isOtherMonth(day) },
+          ]"
         >
           <span
             class="inline-block size-6 rounded-full text-center leading-6"
@@ -129,7 +147,7 @@ async function decide(request: CalendarEntry, action: 'approve' | 'reject', comm
       </template>
     </div>
     <p v-if="data && !data.length" class="text-muted-foreground">
-      Nobody is on vacation this month.
+      Nobody is on vacation this {{ view }}.
     </p>
 
     <Dialog v-model:open="detailsOpen">
