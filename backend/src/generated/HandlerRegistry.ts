@@ -13,9 +13,13 @@ export class HandlerRegistry {
 			"handlers/auth#logout": __cef_handlers_auth.logout,
 			"handlers/auth#parseLogin": __cef_handlers_auth.parseLogin,
 			"handlers/auth#parseUser": __cef_handlers_auth.parseUser,
+			"handlers/requests#cancel": __cef_handlers_requests.cancel,
 			"handlers/requests#create": __cef_handlers_requests.create,
 			"handlers/requests#listMine": __cef_handlers_requests.listMine,
 			"handlers/requests#parseCreate": __cef_handlers_requests.parseCreate,
+			"handlers/requests#parseId": __cef_handlers_requests.parseId,
+			"handlers/requests#parseUpdate": __cef_handlers_requests.parseUpdate,
+			"handlers/requests#update": __cef_handlers_requests.update,
 			"handlers/users#me": __cef_handlers_users.me,
 		});
 	}

@@ -1,20 +1,27 @@
 import { requireRole, type AuthUser } from '../auth/auth-user'
 import { roles } from '../entities/role'
 import type { VacationRequest } from '../entities/vacation-request'
-import { ConflictError, ValidationError } from '../errors'
+import { statuses } from '../entities/status'
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../errors'
 import { addWorkingDays } from './dates'
 
 export type RequestInput = { startDate: string; endDate: string; reason?: string }
 export type NewRequest = Pick<VacationRequest, 'userId' | 'startDate' | 'endDate' | 'reason'>
+export type PendingChanges = Partial<
+  Pick<VacationRequest, 'startDate' | 'endDate' | 'reason' | 'statusId'>
+>
 
 export interface VacationRequestRepository {
+  findById(id: number): Promise<VacationRequest | null>
   findByUser(userId: number): Promise<VacationRequest[]>
   findActiveByUser(userId: number): Promise<VacationRequest[]>
   create(request: NewRequest): Promise<VacationRequest>
+  updatePending(id: number, changes: PendingChanges): Promise<VacationRequest | null>
 }
 
 export const overlapMessage = 'These dates overlap another of your requests'
 const noticeWorkingDays = 3
+const notPending = 'Only pending requests can be changed'
 
 type DateRange = { startDate: string; endDate: string }
 
@@ -51,6 +58,32 @@ export class VacationService {
     return this.#requests.findByUser(user.id)
   }
 
+  async update(user: AuthUser, id: number, input: RequestInput): Promise<VacationRequest> {
+    this.#checkDates(input)
+    await this.#checkOwnPending(user, id)
+    await this.#checkOverlap(user, input, id)
+    return this.#updatePending(id, toRecord(input))
+  }
+
+  async cancel(user: AuthUser, id: number): Promise<VacationRequest> {
+    await this.#checkOwnPending(user, id)
+    return this.#updatePending(id, { statusId: statuses.cancelled })
+  }
+
+  async #updatePending(id: number, changes: PendingChanges) {
+    const updated = await this.#requests.updatePending(id, changes)
+    if (!updated) throw new ConflictError(notPending)
+    return updated
+  }
+
+  async #checkOwnPending(user: AuthUser, id: number): Promise<void> {
+    const request = await this.#requests.findById(id)
+    if (!request) throw new NotFoundError('Vacation request not found')
+    if (request.userId !== user.id)
+      throw new ForbiddenError('You can only change your own requests')
+    if (request.statusId !== statuses.pending) throw new ConflictError(notPending)
+  }
+
   #checkDates(input: RequestInput) {
     if (input.endDate < input.startDate)
       throw new ValidationError('End date must be on or after the start date')
@@ -62,8 +95,9 @@ export class VacationService {
       )
   }
 
-  async #checkOverlap(user: AuthUser, input: RequestInput) {
+  async #checkOverlap(user: AuthUser, input: RequestInput, excludeId?: number) {
     const own = await this.#requests.findActiveByUser(user.id)
-    if (own.some((other) => overlaps(other, input))) throw new ConflictError(overlapMessage)
+    if (own.some((other) => other.id !== excludeId && overlaps(other, input)))
+      throw new ConflictError(overlapMessage)
   }
 }

@@ -18,6 +18,7 @@
 
 - Services get repositories and the clock through the constructor. `src/app.ts` is the only place that builds them.
 - Repository interfaces are small and live next to the service that uses them. Tests use in-memory repositories (`test/`).
+- Order of checks in a service method: role (403), input (400), existence (404), ownership (403), state (409).
 - Public service methods that can throw are `async`, so errors arrive as rejected promises.
 - Code throws `ValidationError` 400, `UnauthorizedError` 401, `ForbiddenError` 403, `NotFoundError` 404, `ConflictError` 409
   from `src/errors.ts`. `src/http/error-response.ts` turns them into responses. Never build error responses elsewhere.
@@ -42,4 +43,6 @@
   `foreignKeyConstraintName`), never leave TypeORM's hashed names.
 - A decision sets `decided_by_id` (null for the automatic rejection) and `decided_at`;
   `vacation_requests_decision_recorded` checks them against the status.
+- A pending request changes only through `updatePending()`: `UPDATE ... WHERE status_id = pending`. Zero rows updated
+  means someone else changed it first, and the service answers 409.
 - `npm run db:seed` truncates with `RESTART IDENTITY` so demo user ids stay stable.

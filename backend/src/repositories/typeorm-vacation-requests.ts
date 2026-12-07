@@ -5,6 +5,7 @@ import { ConflictError } from '../errors'
 import {
   overlapMessage,
   type NewRequest,
+  type PendingChanges,
   type VacationRequestRepository,
 } from '../services/vacation-service'
 
@@ -31,6 +32,10 @@ export class TypeOrmVacationRequests implements VacationRequestRepository {
     this.#repository = dataSource.getRepository(VacationRequest)
   }
 
+  findById(id: number) {
+    return this.#repository.findOneBy({ id })
+  }
+
   findByUser(userId: number) {
     return this.#repository.find({
       where: { userId },
@@ -46,5 +51,14 @@ export class TypeOrmVacationRequests implements VacationRequestRepository {
   async create(request: NewRequest) {
     const { id } = await guardOverlap(this.#repository.save(this.#repository.create(request)))
     return this.#repository.findOneByOrFail({ id })
+  }
+
+  async updatePending(id: number, changes: PendingChanges) {
+    // The status condition makes a change that lost a race with another one update nothing.
+    const result = await guardOverlap(
+      this.#repository.update({ id, statusId: statuses.pending }, changes),
+    )
+    if (!result.affected) return null
+    return this.#repository.findOneOrFail({ where: { id }, relations: { decidedBy: true } })
   }
 }

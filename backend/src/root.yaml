@@ -82,3 +82,34 @@ paths:
         '401': { description: Not logged in }
         '403': { description: Only requesters }
         '409': { description: Overlaps another request }
+
+  /requests/:id:
+    put:
+      x-handler: handlers/requests#update
+      x-inputParser: handlers/requests#parseUpdate
+      summary: Edit an own pending request
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RequestBody' }
+      responses:
+        '200': { description: Updated }
+        '400': { description: Invalid dates or id }
+        '401': { description: Not logged in }
+        '403': { description: Not the owner }
+        '404': { description: Request not found }
+        '409': { description: Not pending, or overlaps another request }
+
+  /requests/:id/cancel:
+    post:
+      x-handler: handlers/requests#cancel
+      x-inputParser: handlers/requests#parseId
+      summary: Cancel an own pending request
+      responses:
+        '200': { description: Cancelled }
+        '400': { description: Invalid id }
+        '401': { description: Not logged in }
+        '403': { description: Not the owner }
+        '404': { description: Request not found }
+        '409': { description: The request is not pending }
