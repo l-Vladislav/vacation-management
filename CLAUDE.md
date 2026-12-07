@@ -2,6 +2,7 @@
 
 TravelFactory take-home: Vacation Management App. Two independent folders, each with its own `package.json`:
 `backend/` (Node.js on the Common Event Framework, TypeORM, PostgreSQL) and `frontend/` (Vue 3, Vue Router, Pinia, Axios, shadcn-vue, Tailwind).
+Folder rules: `backend/CLAUDE.md`.
 
 ## Main rule
 
@@ -22,7 +23,14 @@ If something is not in the brief or in the 5 chosen features, ask first.
   notifications (the pending count badge and emails on new requests and decisions).
 - Calendar data comes from one endpoint filtered by date range. Rejected requests are never shown.
 
-## Checks
+## Commands
+
+| | backend |
+|---|---|
+| Run | `npm run dev` (:8888, Swagger at `/doc`) |
+| Test | `npm test` |
+| Types | `npm run typecheck` |
+| Lint/format | `npm run lint`, `npm run format:check` |
 
 Run tests, types and lint in the touched folder before every commit.
 Hooks do part of it: `.claude/hooks/after-edit.sh` formats and lints each edited file, `.claude/hooks/before-stop.sh` runs tests and
