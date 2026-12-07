@@ -3,6 +3,14 @@ info:
   title: Vacation Management API
   version: 1.0.0
 components:
+  schemas:
+    RequestBody:
+      type: object
+      required: [startDate, endDate]
+      properties:
+        startDate: { type: string, format: date, example: '2026-12-20' }
+        endDate: { type: string, format: date, example: '2026-12-24' }
+        reason: { type: string, maxLength: 500 }
   securitySchemes:
     session:
       type: apiKey
@@ -28,7 +36,7 @@ paths:
                 email: { type: string, example: 'alice@example.com' }
                 password: { type: string, example: 'password' }
       responses:
-        '200': { description: The logged-in user; the token is in the cookie }
+        '200': { description: The user and the earliest start date; the token is in the cookie }
         '400': { description: Missing email or password }
         '401': { description: Invalid email or password }
 
@@ -44,7 +52,64 @@ paths:
     get:
       x-handler: handlers/users#me
       x-inputParser: handlers/auth#parseUser
-      summary: The logged-in user
+      summary: The logged-in user and the earliest start date for a new request
       responses:
-        '200': { description: The user }
+        '200': { description: The user and the dates }
         '401': { description: Not logged in }
+
+  /requests/mine:
+    get:
+      x-handler: handlers/requests#listMine
+      x-inputParser: handlers/auth#parseUser
+      summary: Requests of the logged-in user
+      responses:
+        '200': { description: Requests }
+        '401': { description: Not logged in }
+
+  /requests:
+    post:
+      x-handler: handlers/requests#create
+      x-inputParser: handlers/requests#parseCreate
+      summary: Submit a request (requesters only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RequestBody' }
+      responses:
+        '201': { description: Created }
+        '400': { description: Invalid dates }
+        '401': { description: Not logged in }
+        '403': { description: Only requesters }
+        '409': { description: Overlaps another request }
+
+  /requests/:id:
+    put:
+      x-handler: handlers/requests#update
+      x-inputParser: handlers/requests#parseUpdate
+      summary: Edit an own pending request
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RequestBody' }
+      responses:
+        '200': { description: Updated }
+        '400': { description: Invalid dates or id }
+        '401': { description: Not logged in }
+        '403': { description: Not the owner }
+        '404': { description: Request not found }
+        '409': { description: Not pending, or overlaps another request }
+
+  /requests/:id/cancel:
+    post:
+      x-handler: handlers/requests#cancel
+      x-inputParser: handlers/requests#parseId
+      summary: Cancel an own pending request
+      responses:
+        '200': { description: Cancelled }
+        '400': { description: Invalid id }
+        '401': { description: Not logged in }
+        '403': { description: Not the owner }
+        '404': { description: Request not found }
+        '409': { description: The request is not pending }

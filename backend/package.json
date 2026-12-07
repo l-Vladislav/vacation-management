@@ -6,6 +6,7 @@
     "dev": "ts-node src/index.ts --local",
     "codegen": "cef-gen-handlers",
     "test": "vitest run",
+    "test:db": "vitest run --config vitest.db.config.mts",
     "typecheck": "tsc --noEmit",
     "db:migrate": "typeorm-ts-node-commonjs migration:run -d src/db/cli.ts",
     "db:migration:generate": "typeorm-ts-node-commonjs migration:generate -d src/db/cli.ts",

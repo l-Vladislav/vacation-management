@@ -38,6 +38,7 @@ jobs:
       - name: Check that the migrations match the entities
         run: npm run db:migration:generate -- src/db/migrations/Pending --check
       - run: npm run db:seed
+      - run: npm run test:db
 
   frontend:
     runs-on: ubuntu-latest

@@ -54,7 +54,9 @@ cd ../frontend
 npm run test:unit -- --run
 ```
 
-The backend tests need no database.
+`npm test` needs no database. `npm run test:db` (in `backend/`) checks what the in-memory tests cannot,
+the overlap constraint and the fixed role and status rows, on the migrated dev database.
+It uses its own data dated in 2099 and deletes it afterwards.
 
 ## How AI was used
 
