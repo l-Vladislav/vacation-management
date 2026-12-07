@@ -148,7 +148,11 @@ async function decide(request: CalendarEntry, action: 'approve' | 'reject', comm
     </p>
     <p v-if="error" class="text-destructive">{{ error }}</p>
     <p v-else-if="!data">Loading...</p>
-    <div class="grid grid-cols-7 border-t border-l text-sm" :class="{ 'opacity-60': loading }">
+    <div
+      v-else
+      class="grid grid-cols-7 border-t border-l text-sm"
+      :class="{ 'opacity-60': loading }"
+    >
       <div
         v-for="name in ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']"
         :key="name"

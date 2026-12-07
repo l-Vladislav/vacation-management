@@ -89,13 +89,14 @@ async function decide(request: VacationRequest, action: 'approve' | 'reject', co
   busy.value = true
   try {
     await api.post(`/requests/${request.id}/${action}`, { comment })
-    rejecting.value = null
   } catch (e) {
     actionError.value = errorMessage(e)
   } finally {
     busy.value = false
   }
   await Promise.all([reload(), pending.refresh()])
+  const current = page.value?.items.find((item) => item.id === request.id)
+  if (current?.statusId !== statuses.pending) rejecting.value = null
 }
 </script>
 
@@ -186,7 +187,7 @@ async function decide(request: VacationRequest, action: 'approve' | 'reject', co
           </TableRow>
         </TableBody>
       </Table>
-      <div class="flex items-center gap-2">
+      <div v-if="page.items.length" class="flex items-center gap-2">
         <Button variant="outline" size="sm" :disabled="filter.page <= 1" @click="filter.page--">
           Previous
         </Button>
