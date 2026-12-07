@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { getTokens } from '../src/app'
+import { roles } from '../src/entities/role'
 import { call } from './call'
 
 describe('HTTP entry point', () => {
@@ -17,5 +19,14 @@ describe('HTTP entry point', () => {
   it('refuses protected routes without a valid session', async () => {
     expect(await call('GET', '/auth/me')).toEqual({ status: 401, body: { error: 'Please log in' } })
     expect((await call('GET', '/auth/me', { cookie: 'session=forged' })).status).toBe(401)
+  })
+
+  it('answers 400 with the validation message before reaching the database', async () => {
+    const cookie = `session=${getTokens().sign({ id: 1, roleId: roles.requester })}`
+    const body = { startDate: '2026-13-01', endDate: '2026-12-20' }
+    expect(await call('POST', '/requests', { cookie, body })).toEqual({
+      status: 400,
+      body: { error: 'Start date must be a date in YYYY-MM-DD format' },
+    })
   })
 })
