@@ -2,7 +2,7 @@
 
 TravelFactory take-home: Vacation Management App. Two independent folders, each with its own `package.json`:
 `backend/` (Node.js on the Common Event Framework, TypeORM, PostgreSQL) and `frontend/` (Vue 3, Vue Router, Pinia, Axios, shadcn-vue, Tailwind).
-Folder rules: `backend/CLAUDE.md`, `frontend/CLAUDE.md`. Procedures: `/add-migration`.
+Folder rules: `backend/CLAUDE.md`, `frontend/CLAUDE.md`. Procedures: `/add-endpoint`, `/add-migration`, `/add-page`.
 
 ## Main rule
 
