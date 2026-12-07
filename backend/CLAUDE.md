@@ -45,4 +45,5 @@
   `vacation_requests_decision_recorded` checks them against the status.
 - A pending request changes only through `updatePending()`: `UPDATE ... WHERE status_id = pending`. Zero rows updated
   means someone else changed it first, and the service answers 409.
+- `npm run test:db` runs `test/db/` on the dev database: own users, dates in 2099, cleaned up afterwards.
 - `npm run db:seed` truncates with `RESTART IDENTITY` so demo user ids stay stable.

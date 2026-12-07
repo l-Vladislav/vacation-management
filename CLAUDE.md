@@ -28,7 +28,7 @@ If something is not in the brief or in the 5 chosen features, ask first.
 | | backend | frontend |
 |---|---|---|
 | Run | `npm run dev` (:8888, Swagger at `/doc`) | `npm run dev` (:5173, proxies `/api` to :8888) |
-| Test | `npm test` | `npm run test:unit -- --run` |
+| Test | `npm test`, `npm run test:db` (dev database) | `npm run test:unit -- --run` |
 | Types | `npm run typecheck` | `npm run type-check` |
 | Lint/format | `npm run lint`, `npm run format:check` | `npm run lint`, `npm run format:check` |
 | DB | `npm run db:migrate`, `npm run db:seed` | |
