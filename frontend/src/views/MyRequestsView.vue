@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, onWatcherCleanup, reactive, ref, watch } from 'vue'
 import { api, errorMessage } from '@/api/client'
-import { statuses, type RequestForm, type VacationRequest } from '@/api/types'
+import { statuses, type RequestForm, type Risk, type User, type VacationRequest } from '@/api/types'
 import DecisionNote from '@/components/DecisionNote.vue'
+import RiskNote from '@/components/RiskNote.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import {
   Table,
   TableBody,
@@ -29,15 +31,52 @@ const {
 } = useLoader(
   async (signal) => (await api.get<VacationRequest[]>('/requests/mine', { signal })).data,
 )
-const emptyForm = (): RequestForm => ({ startDate: '', endDate: '', reason: '' })
+const emptyForm = (): RequestForm => ({
+  startDate: '',
+  endDate: '',
+  reason: '',
+  substituteId: null,
+})
 const form = reactive<RequestForm>(emptyForm())
 const editingId = ref<number | null>(null)
 const formError = ref('')
 const actionError = ref('')
 const busy = ref(false)
+const colleagues = ref<User[]>([])
+const colleaguesError = ref('')
+const risk = ref<Risk | null>(null)
 const earliestStart = useAuthStore().user!.earliestStart
 
-onMounted(reload)
+onMounted(async () => {
+  void reload()
+  try {
+    colleagues.value = (await api.get<User[]>('/users/colleagues')).data
+  } catch (e) {
+    colleaguesError.value = errorMessage(e)
+  }
+})
+
+watch(
+  () => [form.startDate, form.endDate, form.substituteId],
+  async () => {
+    risk.value = null
+    if (!form.startDate || !form.endDate || form.endDate < form.startDate) return
+    const controller = new AbortController()
+    onWatcherCleanup(() => controller.abort())
+    const params = {
+      startDate: form.startDate,
+      endDate: form.endDate,
+      substituteId: form.substituteId ?? undefined,
+    }
+    try {
+      risk.value = (
+        await api.get<Risk>('/requests/risk', { params, signal: controller.signal })
+      ).data
+    } catch {
+      // The preview is a hint only; the submit reports real errors.
+    }
+  },
+)
 
 function resetForm() {
   Object.assign(form, emptyForm())
@@ -50,6 +89,7 @@ function edit(request: VacationRequest) {
     startDate: request.startDate,
     endDate: request.endDate,
     reason: request.reason ?? '',
+    substituteId: request.substituteId,
   })
   editingId.value = request.id
   formError.value = ''
@@ -111,6 +151,21 @@ async function cancel(request: VacationRequest) {
             />
           </div>
           <div class="grid gap-2 sm:col-span-2">
+            <Label for="substitute">Substitute (optional)</Label>
+            <NativeSelect id="substitute" v-model="form.substituteId">
+              <NativeSelectOption :value="null">None</NativeSelectOption>
+              <NativeSelectOption
+                v-for="colleague in colleagues"
+                :key="colleague.id"
+                :value="colleague.id"
+              >
+                {{ colleague.name }}
+              </NativeSelectOption>
+            </NativeSelect>
+            <p v-if="colleaguesError" class="text-sm text-destructive">{{ colleaguesError }}</p>
+            <RiskNote v-if="risk" :risk="risk" />
+          </div>
+          <div class="grid gap-2 sm:col-span-2">
             <Label for="reason">Reason (optional)</Label>
             <Textarea id="reason" v-model="form.reason" maxlength="500" />
           </div>
@@ -137,6 +192,7 @@ async function cancel(request: VacationRequest) {
           <TableHeader>
             <TableRow>
               <TableHead>Dates</TableHead>
+              <TableHead>Substitute</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Reason / comment</TableHead>
               <TableHead />
@@ -147,6 +203,7 @@ async function cancel(request: VacationRequest) {
               <TableCell>
                 {{ formatDate(request.startDate) }} - {{ formatDate(request.endDate) }}
               </TableCell>
+              <TableCell>{{ request.substituteName }}</TableCell>
               <TableCell>
                 <StatusBadge :status-id="request.statusId" />
                 <DecisionNote :request="request" />

@@ -2,20 +2,37 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { AuthUser } from '../src/auth/auth-user'
 import { roles } from '../src/entities/role'
 import { statuses } from '../src/entities/status'
+import type { User } from '../src/entities/user'
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../src/errors'
+import { CoverageService } from '../src/services/coverage-service'
 import { VacationService } from '../src/services/vacation-service'
 import { InMemoryRequests } from './in-memory-requests'
 
 const alice: AuthUser = { id: 1, roleId: roles.requester }
 const bob: AuthUser = { id: 2, roleId: roles.requester }
 const victor: AuthUser = { id: 3, roleId: roles.validator }
+const carol: AuthUser = { id: 4, roleId: roles.requester }
+const users = [
+  { ...alice, name: 'Alice', departmentId: 1 },
+  { ...bob, name: 'Bob', departmentId: 1 },
+  { ...victor, name: 'Victor', departmentId: 2 },
+  { ...carol, name: 'Carol', departmentId: 1 },
+] as User[]
+const directory = {
+  findById: async (id: number) => users.find((u) => u.id === id) ?? null,
+  countRequesters: async (departmentId: number) =>
+    users.filter((u) => u.roleId === roles.requester && u.departmentId === departmentId).length,
+}
 
 let service: VacationService
+let coverage: CoverageService
 let today: string
 
 beforeEach(() => {
   today = '2026-12-07'
-  service = new VacationService(new InMemoryRequests(), () => today)
+  const requests = new InMemoryRequests(users)
+  coverage = new CoverageService(requests, directory)
+  service = new VacationService(requests, directory, coverage, () => today)
 })
 
 const submit = (user: AuthUser, startDate: string, endDate: string) =>
@@ -127,7 +144,7 @@ describe('calendar', () => {
     await service.cancel(alice, cancelled.id)
     await submit(alice, '2027-01-10', '2027-01-11')
 
-    const result = await service.calendar('2026-12-01', '2026-12-31')
+    const result = await service.calendar(alice, '2026-12-01', '2026-12-31')
     expect(result.map((r) => [r.userId, r.statusId])).toEqual([
       [alice.id, statuses.approved],
       [bob.id, statuses.pending],
@@ -135,8 +152,55 @@ describe('calendar', () => {
   })
 
   it('needs an ordered range of at most 62 days', async () => {
-    await expect(service.calendar('2026-12-01', '2027-01-31')).resolves.toBeDefined()
-    await expect(service.calendar('2026-12-01', '2027-02-01')).rejects.toThrow(ValidationError)
-    await expect(service.calendar('2026-12-02', '2026-12-01')).rejects.toThrow(ValidationError)
+    await expect(service.calendar(alice, '2026-12-01', '2027-01-31')).resolves.toBeDefined()
+    await expect(service.calendar(alice, '2026-12-01', '2027-02-01')).rejects.toThrow(
+      ValidationError,
+    )
+    await expect(service.calendar(alice, '2026-12-02', '2026-12-01')).rejects.toThrow(
+      ValidationError,
+    )
+  })
+})
+
+describe('own features', () => {
+  it('a substitute is a colleague from the department who is not away on the same dates', async () => {
+    const withSubstitute = (substituteId: number) =>
+      service.create(alice, { startDate: '2026-12-10', endDate: '2026-12-11', substituteId })
+    await expect(withSubstitute(alice.id)).rejects.toThrow(ValidationError)
+    await expect(withSubstitute(victor.id)).rejects.toThrow(ValidationError)
+    await submit(bob, '2026-12-11', '2026-12-12')
+    await expect(withSubstitute(bob.id)).rejects.toThrow('Bob is on vacation on these dates')
+    await expect(withSubstitute(carol.id)).resolves.toMatchObject({ substituteId: carol.id })
+  })
+
+  it('a department is at risk when more than half of it is off or the substitute is off', async () => {
+    const absence = {
+      userId: alice.id,
+      departmentId: 1,
+      startDate: '2026-12-10',
+      endDate: '2026-12-12',
+      substituteId: null,
+    }
+    expect(await coverage.risk(absence)).toMatchObject({ size: 3, maxOff: 1, atRisk: false })
+    await expect(
+      coverage.preview(alice, { startDate: '2026-12-10', endDate: '2027-02-10' }),
+    ).rejects.toThrow(ValidationError)
+
+    await submit(bob, '2026-12-12', '2026-12-14')
+    expect(await coverage.risk(absence)).toMatchObject({ maxOff: 2, atRisk: true })
+    await submit(carol, '2026-12-10', '2026-12-11')
+    expect(await coverage.risk(absence)).toMatchObject({ maxOff: 2 })
+    expect(await coverage.risk({ ...absence, substituteId: bob.id })).toMatchObject({
+      substituteOff: true,
+    })
+  })
+
+  it('only validators see the risk, computed with absences booked after the request', async () => {
+    const request = await submit(alice, '2026-12-10', '2026-12-12')
+    await submit(bob, '2026-12-12', '2026-12-14')
+    const { items } = await service.list(victor, { page: 1 })
+    expect(items.find((r) => r.id === request.id)?.risk).toMatchObject({ maxOff: 2, atRisk: true })
+    const calendar = await service.calendar(alice, '2026-12-01', '2026-12-31')
+    expect(calendar.every((r) => r.risk === null)).toBe(true)
   })
 })

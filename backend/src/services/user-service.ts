@@ -25,4 +25,11 @@ export class UserService {
     requireRole(user, roles.validator, 'Only validators can list requesters')
     return this.#users.findRequesters()
   }
+
+  async listColleagues(user: AuthUser): Promise<User[]> {
+    const { departmentId } = await this.me(user)
+    return (await this.#users.findRequesters()).filter(
+      (other) => other.departmentId === departmentId && other.id !== user.id,
+    )
+  }
 }

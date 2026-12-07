@@ -19,7 +19,7 @@ import {
 } from '../services/vacation-service'
 
 const active: StatusId[] = [statuses.pending, statuses.approved]
-const withNames = { user: true, decidedBy: true } as const
+const withNames = { user: true, substitute: true, decidedBy: true } as const
 
 // The service checks overlaps first; this constraint catches two requests that pass that check at the same time.
 async function guardOverlap<T>(write: Promise<T>): Promise<T> {
@@ -65,7 +65,7 @@ export class TypeOrmVacationRequests implements VacationRequestRepository {
         startDate: LessThanOrEqual(to),
         endDate: MoreThanOrEqual(from),
       },
-      relations: { user: true },
+      relations: { user: true, substitute: true },
       order: { startDate: 'ASC', id: 'ASC' },
     })
   }

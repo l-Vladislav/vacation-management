@@ -21,6 +21,7 @@ const request = (startDate: string, endDate: string) => ({
   startDate,
   endDate,
   reason: null,
+  substituteId: null,
 })
 
 beforeAll(async () => {

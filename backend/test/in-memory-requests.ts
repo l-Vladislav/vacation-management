@@ -1,4 +1,5 @@
 import { statuses } from '../src/entities/status'
+import type { User } from '../src/entities/user'
 import type { VacationRequest } from '../src/entities/vacation-request'
 import {
   pageSize,
@@ -12,7 +13,12 @@ const isActive = (request: VacationRequest) =>
   request.statusId === statuses.pending || request.statusId === statuses.approved
 
 export class InMemoryRequests implements VacationRequestRepository {
+  readonly #users: User[]
   #rows: VacationRequest[] = []
+
+  constructor(users: User[]) {
+    this.#users = users
+  }
 
   async findById(id: number) {
     const row = this.#rows.find((request) => request.id === id)
@@ -44,6 +50,7 @@ export class InMemoryRequests implements VacationRequestRepository {
     const row: VacationRequest = {
       ...request,
       id: this.#rows.length + 1,
+      user: this.#users.find((user) => user.id === request.userId),
       statusId: statuses.pending,
       comment: null,
       decidedById: null,

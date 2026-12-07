@@ -3,16 +3,34 @@ import { roles } from '../entities/role'
 import type { VacationRequest } from '../entities/vacation-request'
 import { statuses, type StatusId } from '../entities/status'
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../errors'
+import type { Absence, CoverageService, Risk } from './coverage-service'
 import { addWorkingDays, countDays } from './dates'
+import type { UserFinder } from './user-service'
 
-export type RequestInput = { startDate: string; endDate: string; reason?: string }
-export type NewRequest = Pick<VacationRequest, 'userId' | 'startDate' | 'endDate' | 'reason'>
+export type RequestInput = {
+  startDate: string
+  endDate: string
+  reason?: string
+  substituteId?: number | null
+}
+export type NewRequest = Pick<
+  VacationRequest,
+  'userId' | 'startDate' | 'endDate' | 'reason' | 'substituteId'
+>
 export type PendingChanges = Partial<
   Pick<
     VacationRequest,
-    'startDate' | 'endDate' | 'reason' | 'statusId' | 'comment' | 'decidedById' | 'decidedAt'
+    | 'startDate'
+    | 'endDate'
+    | 'reason'
+    | 'substituteId'
+    | 'statusId'
+    | 'comment'
+    | 'decidedById'
+    | 'decidedAt'
   >
 >
+export type WithRisk = VacationRequest & { risk: Risk | null }
 export type ListFilter = { statusId?: StatusId; userId?: number; page: number }
 
 export interface VacationRequestRepository {
@@ -42,20 +60,39 @@ const toRecord = (input: RequestInput) => ({
   startDate: input.startDate,
   endDate: input.endDate,
   reason: input.reason?.trim() || null,
+  substituteId: input.substituteId ?? null,
+})
+
+const absenceOf = (request: VacationRequest): Absence => ({
+  userId: request.userId,
+  departmentId: request.user!.departmentId,
+  startDate: request.startDate,
+  endDate: request.endDate,
+  substituteId: request.substituteId,
 })
 
 export class VacationService {
   readonly #requests: VacationRequestRepository
+  readonly #users: Pick<UserFinder, 'findById'>
+  readonly #coverage: Pick<CoverageService, 'risk'>
   readonly #today: () => string
 
-  constructor(requests: VacationRequestRepository, today: () => string) {
+  constructor(
+    requests: VacationRequestRepository,
+    users: Pick<UserFinder, 'findById'>,
+    coverage: Pick<CoverageService, 'risk'>,
+    today: () => string,
+  ) {
     this.#requests = requests
+    this.#users = users
+    this.#coverage = coverage
     this.#today = today
   }
 
   async create(user: AuthUser, input: RequestInput): Promise<VacationRequest> {
     requireRole(user, roles.requester, 'Only requesters can submit vacation requests')
     this.#checkDates(input)
+    await this.#checkSubstitute(user, input)
     await this.#checkOverlap(user, input)
     return this.#requests.create({ userId: user.id, ...toRecord(input) })
   }
@@ -75,6 +112,7 @@ export class VacationService {
   async update(user: AuthUser, id: number, input: RequestInput): Promise<VacationRequest> {
     this.#checkDates(input)
     await this.#checkOwnPending(user, id)
+    await this.#checkSubstitute(user, input)
     await this.#checkOverlap(user, input, id)
     return this.#updatePending(id, toRecord(input), notPendingToChange)
   }
@@ -84,12 +122,10 @@ export class VacationService {
     return this.#updatePending(id, { statusId: statuses.cancelled }, notPendingToChange)
   }
 
-  async list(
-    user: AuthUser,
-    filter: ListFilter,
-  ): Promise<{ items: VacationRequest[]; total: number }> {
+  async list(user: AuthUser, filter: ListFilter): Promise<{ items: WithRisk[]; total: number }> {
     requireRole(user, roles.validator, 'Only validators can see all requests')
-    return this.#requests.findPage(filter)
+    const { items, total } = await this.#requests.findPage(filter)
+    return { items: await this.#withRisk(items), total }
   }
 
   async approve(user: AuthUser, id: number): Promise<VacationRequest> {
@@ -104,11 +140,13 @@ export class VacationService {
     return this.#decide(user, id, statuses.rejected, text)
   }
 
-  async calendar(from: string, to: string): Promise<VacationRequest[]> {
+  async calendar(user: AuthUser, from: string, to: string): Promise<WithRisk[]> {
     if (to < from) throw new ValidationError('"to" must be on or after "from"')
     if (countDays(from, to) > maxCalendarDays)
       throw new ValidationError(`The calendar range is limited to ${maxCalendarDays} days`)
-    return this.#requests.findActiveInRange(from, to)
+    const requests = await this.#requests.findActiveInRange(from, to)
+    if (user.roleId === roles.validator) return this.#withRisk(requests)
+    return requests.map((request) => ({ ...request, risk: null }))
   }
 
   async #decide(user: AuthUser, id: number, statusId: StatusId, comment: string | null) {
@@ -121,6 +159,19 @@ export class VacationService {
     const updated = await this.#requests.updatePending(id, changes)
     if (!updated) throw new ConflictError(conflictMessage)
     return updated
+  }
+
+  // Computed on read, so the validator sees absences booked after the request.
+  #withRisk(requests: VacationRequest[]): Promise<WithRisk[]> {
+    return Promise.all(
+      requests.map(async (request) => ({
+        ...request,
+        risk:
+          request.statusId === statuses.pending
+            ? await this.#coverage.risk(absenceOf(request))
+            : null,
+      })),
+    )
   }
 
   async #checkOwnPending(user: AuthUser, id: number): Promise<void> {
@@ -151,5 +202,23 @@ export class VacationService {
     const own = await this.#requests.findActiveByUser(user.id)
     if (own.some((other) => other.id !== excludeId && overlaps(other, input)))
       throw new ConflictError(overlapMessage)
+  }
+
+  async #checkSubstitute(user: AuthUser, input: RequestInput) {
+    if (!input.substituteId) return
+    const [requester, substitute] = await Promise.all([
+      this.#users.findById(user.id),
+      this.#users.findById(input.substituteId),
+    ])
+    if (
+      !substitute ||
+      substitute.id === user.id ||
+      substitute.roleId !== roles.requester ||
+      substitute.departmentId !== requester?.departmentId
+    )
+      throw new ValidationError('Choose a colleague from your department as your substitute')
+    const away = await this.#requests.findActiveByUser(substitute.id)
+    if (away.some((other) => overlaps(other, input)))
+      throw new ConflictError(`${substitute.name} is on vacation on these dates`)
   }
 }

@@ -2,9 +2,10 @@ import type { DataSource, Repository } from 'typeorm'
 import { roles } from '../entities/role'
 import { User } from '../entities/user'
 import type { UserLookup } from '../services/auth-service'
+import type { DepartmentUsers } from '../services/coverage-service'
 import type { UserFinder } from '../services/user-service'
 
-export class TypeOrmUsers implements UserLookup, UserFinder {
+export class TypeOrmUsers implements UserLookup, UserFinder, DepartmentUsers {
   readonly #repository: Repository<User>
 
   constructor(dataSource: DataSource) {
@@ -17,6 +18,10 @@ export class TypeOrmUsers implements UserLookup, UserFinder {
 
   findByEmail(email: string) {
     return this.#repository.findOneBy({ email })
+  }
+
+  countRequesters(departmentId: number) {
+    return this.#repository.countBy({ departmentId, roleId: roles.requester })
   }
 
   findRequesters() {

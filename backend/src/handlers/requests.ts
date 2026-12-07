@@ -3,7 +3,7 @@ import type { CommonEvent } from 'commoneventframework/dist/types/commonEvent'
 import type { z } from 'zod'
 import { getServices } from '../app'
 import { authenticate, readId, readJson, readQuery } from '../http/request'
-import { listSchema, rangeSchema, rejectSchema, requestSchema } from '../http/schemas'
+import { listSchema, rangeSchema, rejectSchema, requestSchema, riskSchema } from '../http/schemas'
 import { toCalendarView, toRequestView } from '../http/views'
 import { pageSize } from '../services/vacation-service'
 import type { HandlerFn, WithUser } from './types'
@@ -39,6 +39,11 @@ export const parseList = async (event: CommonEvent) => ({
 export const parseRange = async (event: CommonEvent) => ({
   user: await authenticate(event),
   range: rangeSchema.parse(readQuery(event)),
+})
+
+export const parseRisk = async (event: CommonEvent) => ({
+  user: await authenticate(event),
+  dates: riskSchema.parse(readQuery(event)),
 })
 
 export const create: HandlerFn<WithUser & { body: RequestBody }> = async ({ user, body }) => {
@@ -80,7 +85,18 @@ export const reject: HandlerFn<WithId & { comment?: string }> = async ({ user, i
   return toRequestView(await vacations.reject(user, id, comment))
 }
 
-export const calendar: HandlerFn<{ range: z.infer<typeof rangeSchema> }> = async ({ range }) => {
+export const calendar: HandlerFn<WithUser & { range: z.infer<typeof rangeSchema> }> = async ({
+  user,
+  range,
+}) => {
   const { vacations } = await getServices()
-  return (await vacations.calendar(range.from, range.to)).map(toCalendarView)
+  return (await vacations.calendar(user, range.from, range.to)).map(toCalendarView)
+}
+
+export const risk: HandlerFn<WithUser & { dates: z.infer<typeof riskSchema> }> = async ({
+  user,
+  dates,
+}) => {
+  const { coverage } = await getServices()
+  return coverage.preview(user, dates)
 }

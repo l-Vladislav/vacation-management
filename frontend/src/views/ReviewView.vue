@@ -11,6 +11,7 @@ import {
 } from '@/api/types'
 import DecisionNote from '@/components/DecisionNote.vue'
 import RejectDialog from '@/components/RejectDialog.vue'
+import RiskNote from '@/components/RiskNote.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { Button } from '@/components/ui/button'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
@@ -133,6 +134,7 @@ async function decide(request: VacationRequest, action: 'approve' | 'reject', co
           <TableRow>
             <TableHead>Employee</TableHead>
             <TableHead>Dates</TableHead>
+            <TableHead>Substitute</TableHead>
             <TableHead>Status</TableHead>
             <TableHead>Reason / comment</TableHead>
             <TableHead />
@@ -144,9 +146,11 @@ async function decide(request: VacationRequest, action: 'approve' | 'reject', co
             <TableCell>
               {{ formatDate(request.startDate) }} - {{ formatDate(request.endDate) }}
             </TableCell>
+            <TableCell>{{ request.substituteName }}</TableCell>
             <TableCell>
               <StatusBadge :status-id="request.statusId" />
               <DecisionNote :request="request" />
+              <RiskNote v-if="request.risk" :risk="request.risk" class="block" />
             </TableCell>
             <TableCell class="whitespace-normal">
               {{ request.reason }}

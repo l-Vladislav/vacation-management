@@ -11,3 +11,8 @@ export const listRequesters: HandlerFn<WithUser> = async ({ user }) => {
   const { users } = await getServices()
   return (await users.listRequesters(user)).map(toUserView)
 }
+
+export const listColleagues: HandlerFn<WithUser> = async ({ user }) => {
+  const { users } = await getServices()
+  return (await users.listColleagues(user)).map(toUserView)
+}

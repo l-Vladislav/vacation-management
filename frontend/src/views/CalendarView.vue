@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { api, errorMessage } from '@/api/client'
 import { roles, statuses, type CalendarEntry, type StatusId } from '@/api/types'
 import RejectDialog from '@/components/RejectDialog.vue'
+import RiskNote from '@/components/RiskNote.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { Button } from '@/components/ui/button'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
@@ -166,9 +167,14 @@ async function decide(request: CalendarEntry, action: 'approve' | 'reject', comm
           <dd>{{ formatDate(selected.startDate) }} - {{ formatDate(selected.endDate) }}</dd>
           <dt>Days</dt>
           <dd>{{ selected.days }}</dd>
+          <template v-if="selected.substituteName">
+            <dt>Substitute</dt>
+            <dd>{{ selected.substituteName }}</dd>
+          </template>
           <dt>Status</dt>
           <dd><StatusBadge :status-id="selected.statusId" /></dd>
         </dl>
+        <RiskNote v-if="selected.risk" :risk="selected.risk" />
         <p v-if="actionError && !rejectOpen" class="text-sm text-destructive">{{ actionError }}</p>
         <DialogFooter v-if="isValidator && selected.statusId === statuses.pending">
           <Button variant="destructive" :disabled="busy" @click="startReject">Reject</Button>

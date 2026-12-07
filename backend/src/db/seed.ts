@@ -68,8 +68,9 @@ async function seed() {
         startDate: day(5),
         endDate: day(9),
         reason: 'Ski trip',
+        substituteId: id('Alice'),
       },
-      { userId: id('Dana'), startDate: day(5), endDate: day(6) },
+      { userId: id('Dana'), startDate: day(5), endDate: day(6), substituteId: id('Noa') },
       {
         userId: id('Noa'),
         startDate: day(12),

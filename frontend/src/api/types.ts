@@ -26,10 +26,15 @@ export type VacationRequest = {
   startDate: string
   endDate: string
   reason: string | null
+  substituteId: number | null
+  substituteName: string | null
   statusId: StatusId
   comment: string | null
   decidedByName: string | null
+  risk: Risk | null
 }
+
+export type Risk = { size: number; maxOff: number; substituteOff: boolean; atRisk: boolean }
 
 export type CalendarEntry = {
   id: number
@@ -37,9 +42,16 @@ export type CalendarEntry = {
   startDate: string
   endDate: string
   days: number
+  substituteName: string | null
   statusId: StatusId
+  risk: Risk | null
 }
 
-export type RequestForm = { startDate: string; endDate: string; reason: string }
+export type RequestForm = {
+  startDate: string
+  endDate: string
+  reason: string
+  substituteId: number | null
+}
 
 export type Page<T> = { items: T[]; total: number; pageSize: number }
