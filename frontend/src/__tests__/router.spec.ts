@@ -4,6 +4,12 @@ import { api } from '@/api/client'
 import { roles } from '@/api/types'
 import router from '@/router'
 
+// The guard is under test, not the pages; loading the real ones can outlast the test timeout.
+vi.mock('@/views/LoginView.vue', () => ({ default: {} }))
+vi.mock('@/views/MyRequestsView.vue', () => ({ default: {} }))
+vi.mock('@/views/ReviewView.vue', () => ({ default: {} }))
+vi.mock('@/views/CalendarView.vue', () => ({ default: {} }))
+
 describe('router guard', () => {
   beforeEach(() => {
     setActivePinia(createPinia())

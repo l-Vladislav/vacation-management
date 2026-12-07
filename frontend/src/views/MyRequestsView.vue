@@ -133,14 +133,14 @@ async function cancel(request: VacationRequest) {
       </CardHeader>
       <CardContent>
         <form class="grid gap-4 sm:grid-cols-2" @submit.prevent="submit">
-          <div class="grid gap-2">
+          <div class="grid content-start gap-2">
             <Label for="start">Start date</Label>
             <Input id="start" v-model="form.startDate" type="date" :min="earliestStart" required />
             <p class="text-xs text-muted-foreground">
               Earliest possible start: {{ formatDate(earliestStart) }}.
             </p>
           </div>
-          <div class="grid gap-2">
+          <div class="grid content-start gap-2">
             <Label for="end">End date</Label>
             <Input
               id="end"
@@ -174,7 +174,13 @@ async function cancel(request: VacationRequest) {
             <Button type="submit" :disabled="busy">{{
               editingId ? 'Save changes' : 'Submit request'
             }}</Button>
-            <Button v-if="editingId" type="button" variant="outline" @click="resetForm">
+            <Button
+              v-if="editingId"
+              type="button"
+              variant="outline"
+              :disabled="busy"
+              @click="resetForm"
+            >
               Cancel editing
             </Button>
           </div>

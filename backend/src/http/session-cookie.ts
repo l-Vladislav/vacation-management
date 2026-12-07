@@ -13,6 +13,8 @@ export const setSession = (token: string) => ({ 'Set-Cookie': cookie(token, sess
 export const clearSession = () => ({ 'Set-Cookie': cookie('', 0) })
 
 export function readSession(event: CommonEvent): string | undefined {
+  // API Gateway passes cookies separately; the local dev server only as a header.
+  if (event.cookies?.[name]) return event.cookies[name]
   const header = Object.entries(event.headers ?? {}).find(([key]) => key.toLowerCase() === 'cookie')
   return header?.[1]
     ?.split(';')
