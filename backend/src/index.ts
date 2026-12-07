@@ -20,6 +20,8 @@ import { HandlerFn, InputParserFn } from './handlers/types'
 import { toErrorResponse } from './http/error-response'
 
 const routesFile = path.join(__dirname, 'root.yaml')
+// CEF parses root.yaml each time it gets the path, so it gets it only on the first event.
+let routesLoaded = false
 
 // CEF adds routes that expose runtime details; only its API docs are kept.
 const isHiddenBuiltin = (handler: string) =>
@@ -35,7 +37,8 @@ export const handler = async (
   await envReady
   await setLambdaContext(context)
   try {
-    const commonEvent = buildCommonEvent(event, routesFile)
+    const commonEvent = buildCommonEvent(event, routesLoaded ? undefined : routesFile)
+    routesLoaded = true
     const route = getRouteConfig(commonEvent)
     if (!route?.handler || isHiddenBuiltin(route.handler)) {
       return new Response(404, { error: 'Route not found' })
