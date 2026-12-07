@@ -22,7 +22,7 @@
 - Timestamps (`created_at`, `decided_at`) are `timestamptz`.
 - Rule 2 is also a database constraint: `vacation_requests_no_overlap` (exclusion on `user_id` and `daterange`, needs `btree_gist`).
 - Every limit the code checks is also in the database when SQL can express it: CHECK constraints for rules 1 and 5,
-  lowercase emails, 500 characters for `reason` and `comment`.
+  lowercase emails, `varchar(500)` for `reason` and `comment`.
 - Roles, statuses and departments are tables referenced by foreign keys. Role and status ids are fixed
   (`roles` in `src/entities/role.ts`, `statuses` in `src/entities/status.ts`) and inserted by the initial migration.
 - Deleting a user with requests or decisions is refused (`RESTRICT`): the vacation history stays.

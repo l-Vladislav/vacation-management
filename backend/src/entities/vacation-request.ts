@@ -23,8 +23,6 @@ const { pending, approved, rejected } = statuses
   'vacation_requests_decision_recorded',
   `CASE "status_id" WHEN ${approved} THEN "decided_by_id" IS NOT NULL AND "decided_at" IS NOT NULL WHEN ${rejected} THEN "decided_at" IS NOT NULL ELSE "decided_by_id" IS NULL AND "decided_at" IS NULL END`,
 )
-@Check('vacation_requests_reason_length', `char_length("reason") <= 500`)
-@Check('vacation_requests_comment_length', `char_length("comment") <= 500`)
 @Exclusion(
   'vacation_requests_no_overlap',
   `USING gist ("user_id" WITH =, daterange("start_date", "end_date", '[]') WITH &&) WHERE ("status_id" IN (${pending}, ${approved}))`,
@@ -46,7 +44,7 @@ export class VacationRequest {
   @Column('date', { name: 'end_date' })
   endDate!: string
 
-  @Column('text', { nullable: true })
+  @Column('varchar', { length: 500, nullable: true })
   reason!: string | null
 
   @Column('int', { name: 'status_id', default: pending })
@@ -56,7 +54,7 @@ export class VacationRequest {
   @JoinColumn({ name: 'status_id', foreignKeyConstraintName: 'vacation_requests_status_id_fkey' })
   status?: Status
 
-  @Column('text', { nullable: true })
+  @Column('varchar', { length: 500, nullable: true })
   comment!: string | null
 
   // Null on a rejected request means the system rejected it automatically.

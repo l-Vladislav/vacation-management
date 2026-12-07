@@ -45,9 +45,9 @@ async function seed() {
       })),
     )
     const id = (firstName: string) => saved.find((u) => u.name.startsWith(firstName))!.id
-    const decided = { decidedById: id('Victor'), decidedAt: new Date() }
+    const decided = { decidedById: id('Victor'), decidedAt: new Date(day(-7)) }
 
-    await manager.save(VacationRequest, [
+    const requests = [
       {
         userId: id('Alice'),
         startDate: day(-2),
@@ -77,7 +77,16 @@ async function seed() {
         statusId: statuses.approved,
         ...decided,
       },
-      { userId: id('Omer'), startDate: day(0), endDate: day(1), reason: 'Family event' },
+      {
+        userId: id('Omer'),
+        startDate: day(0),
+        endDate: day(1),
+        reason: 'Family event',
+        statusId: statuses.rejected,
+        decidedById: null,
+        decidedAt: new Date(day(0)),
+        comment: 'Rejected automatically: not decided before the start date',
+      },
       {
         userId: id('Omer'),
         startDate: day(10),
@@ -86,7 +95,11 @@ async function seed() {
         ...decided,
         comment: 'Release day',
       },
-    ])
+    ]
+    await manager.save(
+      VacationRequest,
+      requests.map((request) => ({ ...request, createdAt: new Date(day(-10)) })),
+    )
   })
   await dataSource.destroy()
   console.log('Demo data reset: 6 requesters, 1 validator, password "password"')
