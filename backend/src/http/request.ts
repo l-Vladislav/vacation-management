@@ -14,6 +14,20 @@ export function readJson(event: CommonEvent): unknown {
   }
 }
 
+export function readQuery(event: CommonEvent): Record<string, string> {
+  const query: Record<string, string> = {}
+  for (const [key, value] of Object.entries(event.queryStringParameters ?? {})) {
+    if (!value) continue
+    try {
+      // CEF passes query values without URL decoding.
+      query[key] = decodeURIComponent(value.replace(/\+/g, ' '))
+    } catch {
+      throw new ValidationError('Invalid query string')
+    }
+  }
+  return query
+}
+
 const idSchema = z
   .string({ error: 'Invalid id' })
   .regex(/^[1-9]\d{0,8}$/, { error: 'Invalid id' })

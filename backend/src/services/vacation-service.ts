@@ -1,27 +1,35 @@
 import { requireRole, type AuthUser } from '../auth/auth-user'
 import { roles } from '../entities/role'
 import type { VacationRequest } from '../entities/vacation-request'
-import { statuses } from '../entities/status'
+import { statuses, type StatusId } from '../entities/status'
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../errors'
 import { addWorkingDays } from './dates'
 
 export type RequestInput = { startDate: string; endDate: string; reason?: string }
 export type NewRequest = Pick<VacationRequest, 'userId' | 'startDate' | 'endDate' | 'reason'>
 export type PendingChanges = Partial<
-  Pick<VacationRequest, 'startDate' | 'endDate' | 'reason' | 'statusId'>
+  Pick<
+    VacationRequest,
+    'startDate' | 'endDate' | 'reason' | 'statusId' | 'comment' | 'decidedById' | 'decidedAt'
+  >
 >
+export type ListFilter = { statusId?: StatusId; userId?: number; page: number }
 
 export interface VacationRequestRepository {
   findById(id: number): Promise<VacationRequest | null>
   findByUser(userId: number): Promise<VacationRequest[]>
   findActiveByUser(userId: number): Promise<VacationRequest[]>
+  findPage(filter: ListFilter): Promise<{ items: VacationRequest[]; total: number }>
   create(request: NewRequest): Promise<VacationRequest>
   updatePending(id: number, changes: PendingChanges): Promise<VacationRequest | null>
 }
 
 export const overlapMessage = 'These dates overlap another of your requests'
 const noticeWorkingDays = 3
-const notPending = 'Only pending requests can be changed'
+export const pageSize = 10
+const notPendingToChange = 'Only pending requests can be changed'
+const notPendingToDecide = 'Only pending requests can be approved or rejected'
+const decideMessage = 'Only validators can approve or reject requests'
 
 type DateRange = { startDate: string; endDate: string }
 
@@ -62,26 +70,57 @@ export class VacationService {
     this.#checkDates(input)
     await this.#checkOwnPending(user, id)
     await this.#checkOverlap(user, input, id)
-    return this.#updatePending(id, toRecord(input))
+    return this.#updatePending(id, toRecord(input), notPendingToChange)
   }
 
   async cancel(user: AuthUser, id: number): Promise<VacationRequest> {
     await this.#checkOwnPending(user, id)
-    return this.#updatePending(id, { statusId: statuses.cancelled })
+    return this.#updatePending(id, { statusId: statuses.cancelled }, notPendingToChange)
   }
 
-  async #updatePending(id: number, changes: PendingChanges) {
+  async list(
+    user: AuthUser,
+    filter: ListFilter,
+  ): Promise<{ items: VacationRequest[]; total: number }> {
+    requireRole(user, roles.validator, 'Only validators can see all requests')
+    return this.#requests.findPage(filter)
+  }
+
+  async approve(user: AuthUser, id: number): Promise<VacationRequest> {
+    requireRole(user, roles.validator, decideMessage)
+    return this.#decide(user, id, statuses.approved, null)
+  }
+
+  async reject(user: AuthUser, id: number, comment: string | undefined): Promise<VacationRequest> {
+    requireRole(user, roles.validator, decideMessage)
+    const text = comment?.trim()
+    if (!text) throw new ValidationError('A comment is required to reject a request')
+    return this.#decide(user, id, statuses.rejected, text)
+  }
+
+  async #decide(user: AuthUser, id: number, statusId: StatusId, comment: string | null) {
+    await this.#find(id)
+    const decision = { statusId, comment, decidedById: user.id, decidedAt: new Date() }
+    return this.#updatePending(id, decision, notPendingToDecide)
+  }
+
+  async #updatePending(id: number, changes: PendingChanges, conflictMessage: string) {
     const updated = await this.#requests.updatePending(id, changes)
-    if (!updated) throw new ConflictError(notPending)
+    if (!updated) throw new ConflictError(conflictMessage)
     return updated
   }
 
   async #checkOwnPending(user: AuthUser, id: number): Promise<void> {
-    const request = await this.#requests.findById(id)
-    if (!request) throw new NotFoundError('Vacation request not found')
+    const request = await this.#find(id)
     if (request.userId !== user.id)
       throw new ForbiddenError('You can only change your own requests')
-    if (request.statusId !== statuses.pending) throw new ConflictError(notPending)
+    if (request.statusId !== statuses.pending) throw new ConflictError(notPendingToChange)
+  }
+
+  async #find(id: number): Promise<VacationRequest> {
+    const request = await this.#requests.findById(id)
+    if (!request) throw new NotFoundError('Vacation request not found')
+    return request
   }
 
   #checkDates(input: RequestInput) {

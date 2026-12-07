@@ -1,9 +1,11 @@
 import { statuses } from '../src/entities/status'
 import type { VacationRequest } from '../src/entities/vacation-request'
-import type {
-  NewRequest,
-  PendingChanges,
-  VacationRequestRepository,
+import {
+  pageSize,
+  type ListFilter,
+  type NewRequest,
+  type PendingChanges,
+  type VacationRequestRepository,
 } from '../src/services/vacation-service'
 
 const isActive = (request: VacationRequest) =>
@@ -23,6 +25,13 @@ export class InMemoryRequests implements VacationRequestRepository {
 
   async findActiveByUser(userId: number) {
     return (await this.findByUser(userId)).filter(isActive)
+  }
+
+  async findPage({ statusId, userId, page }: ListFilter) {
+    const matching = this.#rows.filter(
+      (row) => (!statusId || row.statusId === statusId) && (!userId || row.userId === userId),
+    )
+    return { items: matching.slice((page - 1) * pageSize, page * pageSize), total: matching.length }
   }
 
   async create(request: NewRequest) {

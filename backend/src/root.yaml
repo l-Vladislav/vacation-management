@@ -67,6 +67,19 @@ paths:
         '401': { description: Not logged in }
 
   /requests:
+    get:
+      x-handler: handlers/requests#list
+      x-inputParser: handlers/requests#parseList
+      summary: All requests, newest first (validators only)
+      parameters:
+        - { name: statusId, in: query, schema: { type: integer, enum: [1, 2, 3, 4] } }
+        - { name: userId, in: query, schema: { type: integer } }
+        - { name: page, in: query, schema: { type: integer, default: 1 } }
+      responses:
+        '200': { description: 'One page of 10: items, total, pageSize' }
+        '400': { description: Invalid filter }
+        '401': { description: Not logged in }
+        '403': { description: Only validators }
     post:
       x-handler: handlers/requests#create
       x-inputParser: handlers/requests#parseCreate
@@ -113,3 +126,48 @@ paths:
         '403': { description: Not the owner }
         '404': { description: Request not found }
         '409': { description: The request is not pending }
+
+  /requests/:id/approve:
+    post:
+      x-handler: handlers/requests#approve
+      x-inputParser: handlers/requests#parseId
+      summary: Approve a pending request (validators only)
+      responses:
+        '200': { description: Approved }
+        '400': { description: Invalid id }
+        '401': { description: Not logged in }
+        '403': { description: Only validators }
+        '404': { description: Request not found }
+        '409': { description: The request is not pending }
+
+  /requests/:id/reject:
+    post:
+      x-handler: handlers/requests#reject
+      x-inputParser: handlers/requests#parseReject
+      summary: Reject a pending request with a comment (validators only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [comment]
+              properties:
+                comment: { type: string, maxLength: 500 }
+      responses:
+        '200': { description: Rejected }
+        '400': { description: Missing comment or invalid id }
+        '401': { description: Not logged in }
+        '403': { description: Only validators }
+        '404': { description: Request not found }
+        '409': { description: The request is not pending }
+
+  /users/requesters:
+    get:
+      x-handler: handlers/users#listRequesters
+      x-inputParser: handlers/auth#parseUser
+      summary: All requesters, for the employee filter (validators only)
+      responses:
+        '200': { description: Requesters }
+        '401': { description: Not logged in }
+        '403': { description: Only validators }

@@ -4,12 +4,15 @@ import { VacationRequest } from '../entities/vacation-request'
 import { ConflictError } from '../errors'
 import {
   overlapMessage,
+  pageSize,
+  type ListFilter,
   type NewRequest,
   type PendingChanges,
   type VacationRequestRepository,
 } from '../services/vacation-service'
 
 const active: StatusId[] = [statuses.pending, statuses.approved]
+const withNames = { user: true, decidedBy: true } as const
 
 // The service checks overlaps first; this constraint catches two requests that pass that check at the same time.
 async function guardOverlap<T>(write: Promise<T>): Promise<T> {
@@ -39,7 +42,7 @@ export class TypeOrmVacationRequests implements VacationRequestRepository {
   findByUser(userId: number) {
     return this.#repository.find({
       where: { userId },
-      relations: { decidedBy: true },
+      relations: withNames,
       order: { startDate: 'DESC', id: 'DESC' },
     })
   }
@@ -48,9 +51,20 @@ export class TypeOrmVacationRequests implements VacationRequestRepository {
     return this.#repository.findBy({ userId, statusId: In(active) })
   }
 
+  async findPage({ statusId, userId, page }: ListFilter) {
+    const [items, total] = await this.#repository.findAndCount({
+      where: { ...(statusId && { statusId }), ...(userId && { userId }) },
+      relations: withNames,
+      order: { createdAt: 'DESC', id: 'DESC' },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    })
+    return { items, total }
+  }
+
   async create(request: NewRequest) {
     const { id } = await guardOverlap(this.#repository.save(this.#repository.create(request)))
-    return this.#repository.findOneByOrFail({ id })
+    return this.#repository.findOneOrFail({ where: { id }, relations: withNames })
   }
 
   async updatePending(id: number, changes: PendingChanges) {
@@ -59,6 +73,6 @@ export class TypeOrmVacationRequests implements VacationRequestRepository {
       this.#repository.update({ id, statusId: statuses.pending }, changes),
     )
     if (!result.affected) return null
-    return this.#repository.findOneOrFail({ where: { id }, relations: { decidedBy: true } })
+    return this.#repository.findOneOrFail({ where: { id }, relations: withNames })
   }
 }

@@ -63,6 +63,16 @@ describe('PostgreSQL and TypeORM', () => {
     for (const result of refused) expect(result.reason).toBeInstanceOf(ConflictError)
   })
 
+  it('lets only one of two decisions sent at once change a pending request', async () => {
+    const { id } = await requests.create(request('2099-02-01', '2099-02-02'))
+    const decision = { decidedById: owner.id, decidedAt: new Date() }
+    const results = await Promise.all([
+      requests.updatePending(id, { ...decision, statusId: statuses.approved }),
+      requests.updatePending(id, { ...decision, statusId: statuses.rejected, comment: 'Too late' }),
+    ])
+    expect(results.filter((result) => result !== null)).toHaveLength(1)
+  })
+
   it('returns dates as plain strings', async () => {
     const { id } = await requests.create(request('2099-03-30', '2099-04-02'))
     const found = await requests.findByUser(owner.id)

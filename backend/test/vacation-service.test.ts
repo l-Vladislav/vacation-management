@@ -81,6 +81,34 @@ describe('business rules', () => {
       service.update(alice, request.id, { startDate: '2026-12-12', endDate: '2026-12-12' }),
     ).rejects.toThrow(ConflictError)
     await expect(service.cancel(alice, 99)).rejects.toThrow(NotFoundError)
+
+    const approved = await submit(alice, '2026-12-14', '2026-12-14')
+    await service.approve(victor, approved.id)
+    await expect(service.cancel(alice, approved.id)).rejects.toThrow(ConflictError)
+  })
+
+  it('5. a rejection needs a comment', async () => {
+    const request = await submit(alice, '2026-12-10', '2026-12-11')
+    await expect(service.reject(victor, request.id, '  ')).rejects.toThrow(ValidationError)
+    await expect(service.reject(victor, request.id, ' Release week ')).resolves.toMatchObject({
+      statusId: statuses.rejected,
+      comment: 'Release week',
+      decidedById: victor.id,
+    })
+  })
+
+  it('6. only validators approve, reject or list all requests, and only pending ones', async () => {
+    const request = await submit(alice, '2026-12-10', '2026-12-11')
+    await expect(service.approve(bob, request.id)).rejects.toThrow(ForbiddenError)
+    await expect(service.reject(alice, request.id, 'No')).rejects.toThrow(ForbiddenError)
+    await expect(service.list(alice, { page: 1 })).rejects.toThrow(ForbiddenError)
+
+    await expect(service.approve(victor, request.id)).resolves.toMatchObject({
+      statusId: statuses.approved,
+      decidedById: victor.id,
+    })
+    await expect(service.reject(victor, request.id, 'Too late')).rejects.toThrow(ConflictError)
+    await expect(service.approve(victor, 99)).rejects.toThrow(NotFoundError)
   })
 
   it('only requesters submit requests', async () => {
