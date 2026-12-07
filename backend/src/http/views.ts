@@ -15,6 +15,8 @@ export const toCurrentUser = (user: User, earliestStart: string) => ({
 
 export const toRequestView = (request: VacationRequest) => ({
   id: request.id,
+  userId: request.userId,
+  userName: request.user?.name ?? '',
   startDate: request.startDate,
   endDate: request.endDate,
   reason: request.reason,

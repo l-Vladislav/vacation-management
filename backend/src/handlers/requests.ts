@@ -2,9 +2,10 @@ import { Response } from 'commoneventframework'
 import type { CommonEvent } from 'commoneventframework/dist/types/commonEvent'
 import type { z } from 'zod'
 import { getServices } from '../app'
-import { authenticate, readId, readJson } from '../http/request'
-import { requestSchema } from '../http/schemas'
+import { authenticate, readId, readJson, readQuery } from '../http/request'
+import { listSchema, rejectSchema, requestSchema } from '../http/schemas'
 import { toRequestView } from '../http/views'
+import { pageSize } from '../services/vacation-service'
 import type { HandlerFn, WithUser } from './types'
 
 type WithId = WithUser & { id: number }
@@ -25,6 +26,16 @@ export const parseUpdate = async (event: CommonEvent) => ({
   body: requestSchema.parse(readJson(event)),
 })
 
+export const parseReject = async (event: CommonEvent) => ({
+  ...(await parseId(event)),
+  comment: rejectSchema.parse(readJson(event)).comment,
+})
+
+export const parseList = async (event: CommonEvent) => ({
+  user: await authenticate(event),
+  filter: listSchema.parse(readQuery(event)),
+})
+
 export const create: HandlerFn<WithUser & { body: RequestBody }> = async ({ user, body }) => {
   const { vacations } = await getServices()
   return new Response(201, toRequestView(await vacations.create(user, body)))
@@ -43,4 +54,23 @@ export const update: HandlerFn<WithId & { body: RequestBody }> = async ({ user, 
 export const cancel: HandlerFn<WithId> = async ({ user, id }) => {
   const { vacations } = await getServices()
   return toRequestView(await vacations.cancel(user, id))
+}
+
+export const list: HandlerFn<WithUser & { filter: z.infer<typeof listSchema> }> = async ({
+  user,
+  filter,
+}) => {
+  const { vacations } = await getServices()
+  const { items, total } = await vacations.list(user, filter)
+  return { items: items.map(toRequestView), total, pageSize }
+}
+
+export const approve: HandlerFn<WithId> = async ({ user, id }) => {
+  const { vacations } = await getServices()
+  return toRequestView(await vacations.approve(user, id))
+}
+
+export const reject: HandlerFn<WithId & { comment?: string }> = async ({ user, id, comment }) => {
+  const { vacations } = await getServices()
+  return toRequestView(await vacations.reject(user, id, comment))
 }

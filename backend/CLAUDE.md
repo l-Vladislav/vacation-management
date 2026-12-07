@@ -16,7 +16,7 @@
 
 ## Services and errors
 
-- Services get repositories and the clock through the constructor. `src/app.ts` is the only place that builds them.
+- Services get repositories and the clock (`today`) through the constructor. `src/app.ts` is the only place that builds them.
 - Repository interfaces are small and live next to the service that uses them. Tests use in-memory repositories (`test/`).
 - Order of checks in a service method: role (403), input (400), existence (404), ownership (403), state (409).
 - Public service methods that can throw are `async`, so errors arrive as rejected promises.

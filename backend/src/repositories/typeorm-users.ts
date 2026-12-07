@@ -1,4 +1,5 @@
 import type { DataSource, Repository } from 'typeorm'
+import { roles } from '../entities/role'
 import { User } from '../entities/user'
 import type { UserLookup } from '../services/auth-service'
 import type { UserFinder } from '../services/user-service'
@@ -16,5 +17,9 @@ export class TypeOrmUsers implements UserLookup, UserFinder {
 
   findByEmail(email: string) {
     return this.#repository.findOneBy({ email })
+  }
+
+  findRequesters() {
+    return this.#repository.find({ where: { roleId: roles.requester }, order: { name: 'ASC' } })
   }
 }

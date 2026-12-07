@@ -21,6 +21,8 @@ export type CurrentUser = User & { earliestStart: string }
 
 export type VacationRequest = {
   id: number
+  userId: number
+  userName: string
   startDate: string
   endDate: string
   reason: string | null
@@ -30,3 +32,5 @@ export type VacationRequest = {
 }
 
 export type RequestForm = { startDate: string; endDate: string; reason: string }
+
+export type Page<T> = { items: T[]; total: number; pageSize: number }
