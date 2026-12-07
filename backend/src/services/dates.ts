@@ -4,6 +4,17 @@ export function addDays(date: string, days: number): string {
   return new Date(Date.parse(date) + days * dayMs).toISOString().slice(0, 10)
 }
 
+const weekendDays = [5, 6] // Friday and Saturday, the weekend in Israel
+
+export function addWorkingDays(date: string, days: number): string {
+  let result = date
+  for (let added = 0; added < days;) {
+    result = addDays(result, 1)
+    if (!weekendDays.includes(new Date(result).getUTCDay())) added++
+  }
+  return result
+}
+
 const companyTimeZone = 'Asia/Jerusalem'
 
 export function today(): string {
