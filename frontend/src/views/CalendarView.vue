@@ -1,0 +1,163 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { api, errorMessage } from '@/api/client'
+import { roles, statuses, type CalendarEntry } from '@/api/types'
+import RejectDialog from '@/components/RejectDialog.vue'
+import StatusBadge from '@/components/StatusBadge.vue'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { useLoader } from '@/composables/useLoader'
+import { addMonths, formatDate, monthWeeks } from '@/lib/dates'
+import { useAuthStore } from '@/stores/auth'
+
+const auth = useAuthStore()
+const today = auth.user!.today
+const isValidator = auth.user!.roleId === roles.validator
+const anchor = ref(today)
+const selected = ref<CalendarEntry | null>(null)
+const rejectOpen = ref(false)
+const actionError = ref('')
+const busy = ref(false)
+
+const weeks = computed(() => monthWeeks(anchor.value))
+const title = computed(() =>
+  new Date(anchor.value).toLocaleDateString('en-GB', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }),
+)
+const isOtherMonth = (day: string) => day.slice(0, 7) !== anchor.value.slice(0, 7)
+const detailsOpen = computed({
+  get: () => selected.value !== null,
+  set: (open) => {
+    if (open) return
+    selected.value = null
+    actionError.value = ''
+  },
+})
+
+const { data, loading, error, reload } = useLoader(async (signal) => {
+  const days = weeks.value.flat()
+  const params = { from: days[0], to: days[days.length - 1] }
+  return (await api.get<CalendarEntry[]>('/calendar', { params, signal })).data
+})
+watch(weeks, reload, { immediate: true })
+
+const onDay = (day: string) =>
+  (data.value ?? []).filter((request) => request.startDate <= day && day <= request.endDate)
+
+function startReject() {
+  actionError.value = ''
+  rejectOpen.value = true
+}
+
+async function decide(request: CalendarEntry, action: 'approve' | 'reject', comment?: string) {
+  actionError.value = ''
+  busy.value = true
+  try {
+    await api.post(`/requests/${request.id}/${action}`, { comment })
+    rejectOpen.value = false
+    selected.value = null
+  } catch (e) {
+    actionError.value = errorMessage(e)
+  } finally {
+    busy.value = false
+  }
+  await reload()
+}
+</script>
+
+<template>
+  <section class="grid gap-4">
+    <div class="flex items-center gap-2">
+      <h1 class="mr-auto text-xl font-semibold">Team calendar: {{ title }}</h1>
+      <Button variant="outline" size="sm" @click="anchor = addMonths(anchor, -1)">Previous</Button>
+      <Button variant="outline" size="sm" @click="anchor = today">Today</Button>
+      <Button variant="outline" size="sm" @click="anchor = addMonths(anchor, 1)">Next</Button>
+    </div>
+    <div class="flex gap-2 text-sm">
+      <span class="rounded bg-emerald-100 px-2 text-emerald-900">Approved</span>
+      <span class="rounded border border-dashed border-amber-500 bg-amber-50 px-2 text-amber-900">
+        Pending
+      </span>
+    </div>
+
+    <p v-if="error" class="text-destructive">{{ error }}</p>
+    <div class="grid grid-cols-7 border-t border-l text-sm" :class="{ 'opacity-60': loading }">
+      <div
+        v-for="name in ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']"
+        :key="name"
+        class="border-r border-b bg-muted p-1 text-center font-medium"
+      >
+        {{ name }}
+      </div>
+      <template v-for="week in weeks" :key="week[0]">
+        <div
+          v-for="day in week"
+          :key="day"
+          class="min-h-24 border-r border-b p-1"
+          :class="{ 'text-muted-foreground': isOtherMonth(day) }"
+        >
+          <span
+            class="inline-block size-6 rounded-full text-center leading-6"
+            :class="{ 'bg-primary text-primary-foreground': day === today }"
+          >
+            {{ Number(day.slice(8)) }}
+          </span>
+          <button
+            v-for="request in onDay(day)"
+            :key="request.id"
+            class="mt-1 block w-full truncate rounded px-1 text-left text-xs"
+            :class="
+              request.statusId === statuses.approved
+                ? 'bg-emerald-100 text-emerald-900'
+                : 'border border-dashed border-amber-500 bg-amber-50 text-amber-900'
+            "
+            @click="selected = request"
+          >
+            {{ request.userName }}
+          </button>
+        </div>
+      </template>
+    </div>
+    <p v-if="data && !data.length" class="text-muted-foreground">
+      Nobody is on vacation this month.
+    </p>
+
+    <Dialog v-model:open="detailsOpen">
+      <DialogContent v-if="selected">
+        <DialogHeader>
+          <DialogTitle>{{ selected.userName }}</DialogTitle>
+          <DialogDescription>Vacation request</DialogDescription>
+        </DialogHeader>
+        <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+          <dt>Dates</dt>
+          <dd>{{ formatDate(selected.startDate) }} - {{ formatDate(selected.endDate) }}</dd>
+          <dt>Days</dt>
+          <dd>{{ selected.days }}</dd>
+          <dt>Status</dt>
+          <dd><StatusBadge :status-id="selected.statusId" /></dd>
+        </dl>
+        <p v-if="actionError && !rejectOpen" class="text-sm text-destructive">{{ actionError }}</p>
+        <DialogFooter v-if="isValidator && selected.statusId === statuses.pending">
+          <Button variant="destructive" :disabled="busy" @click="startReject">Reject</Button>
+          <Button :disabled="busy" @click="decide(selected, 'approve')">Approve</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+    <RejectDialog
+      v-model:open="rejectOpen"
+      :busy="busy"
+      :error="actionError"
+      @reject="(comment) => selected && decide(selected, 'reject', comment)"
+    />
+  </section>
+</template>

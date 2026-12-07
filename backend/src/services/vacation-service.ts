@@ -60,6 +60,10 @@ export class VacationService {
     return this.#requests.create({ userId: user.id, ...toRecord(input) })
   }
 
+  dates(): { today: string; earliestStart: string } {
+    return { today: this.#today(), earliestStart: this.earliestStart() }
+  }
+
   earliestStart(): string {
     return addWorkingDays(this.#today(), noticeWorkingDays)
   }

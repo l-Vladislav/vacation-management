@@ -33,6 +33,7 @@ async function logout() {
         >My requests</RouterLink
       >
       <RouterLink v-else to="/review">Review</RouterLink>
+      <RouterLink to="/calendar">Team calendar</RouterLink>
       <span class="ml-auto text-sm text-muted-foreground">
         {{ auth.user.name }} ({{ roleNames[auth.user.roleId] }})
       </span>

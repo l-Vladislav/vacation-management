@@ -9,9 +9,9 @@ export const toUserView = ({ id, name, roleId, departmentId }: User) => ({
   departmentId,
 })
 
-export const toCurrentUser = (user: User, earliestStart: string) => ({
+export const toCurrentUser = (user: User, dates: { today: string; earliestStart: string }) => ({
   ...toUserView(user),
-  earliestStart,
+  ...dates,
 })
 
 export const toRequestView = (request: VacationRequest) => ({

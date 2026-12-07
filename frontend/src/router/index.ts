@@ -26,6 +26,7 @@ const router = createRouter({
       component: () => import('@/views/ReviewView.vue'),
       meta: { role: roles.validator },
     },
+    { path: '/calendar', component: () => import('@/views/CalendarView.vue') },
     { path: '/', redirect: '/login' },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
