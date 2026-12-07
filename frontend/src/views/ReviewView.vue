@@ -25,12 +25,14 @@ import {
 } from '@/components/ui/table'
 import { useLoader } from '@/composables/useLoader'
 import { formatDate } from '@/lib/dates'
+import { usePendingStore } from '@/stores/pending'
 
 const filter = reactive({ statusId: '' as StatusId | '', userId: '' as number | '', page: 1 })
 const users = ref<User[]>([])
 const usersError = ref('')
 const actionError = ref('')
 const busy = ref(false)
+const pending = usePendingStore()
 const rejecting = ref<VacationRequest | null>(null)
 const rejectOpen = computed({
   get: () => rejecting.value !== null,
@@ -91,7 +93,7 @@ async function decide(request: VacationRequest, action: 'approve' | 'reject', co
   } finally {
     busy.value = false
   }
-  await reload()
+  await Promise.all([reload(), pending.refresh()])
 }
 </script>
 
