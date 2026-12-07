@@ -1,7 +1,7 @@
 import { MigrationInterface, QueryRunner } from 'typeorm'
 
-export class InitialSchema1796640000000 implements MigrationInterface {
-  name = 'InitialSchema1796640000000'
+export class InitialSchema1796648100000 implements MigrationInterface {
+  name = 'InitialSchema1796648100000'
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`CREATE EXTENSION IF NOT EXISTS btree_gist`)
