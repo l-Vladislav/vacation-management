@@ -2,15 +2,21 @@
 
 ## Request flow
 
-`src/root.yaml` route → `x-inputParser` (parses and checks the input) → `x-handler`.
+`src/root.yaml` route → `x-inputParser` (session and zod parsing) → `x-handler` → service → repository (TypeORM).
 
+- Handlers get services from `getServices()` in `src/app.ts`: CEF resolves handlers by name, so it cannot inject them.
+  A handler only calls services and maps the result to a view (`src/http/views.ts`). No business logic in handlers.
+- `authenticate()` checks the session with `getTokens()` from `src/app.ts`, which does not open the database.
+- The JWT holds only the user id and role. Anything else about the user is loaded from the database.
 - After editing `root.yaml`, run `npm run codegen`. Never edit `src/generated/`.
 - `src/index.ts` is ours (from the CEF template): awaits the parser, hides CEF built-in routes except `/doc`,
   maps errors to `{ "error": string }`.
-- CEF quirks: the body is a raw string, query values are not URL-decoded, the port is `process.argv[3]` (default 8888).
+- CEF quirks: the body is a raw string (`readJson`), query values are not URL-decoded, the port is `process.argv[3]` (default 8888).
 
-## Errors
+## Services and errors
 
+- Services get repositories through the constructor. `src/app.ts` is the only place that builds them.
+- Repository interfaces are small and live next to the service that uses them.
 - Code throws `ValidationError` 400, `UnauthorizedError` 401, `ForbiddenError` 403, `NotFoundError` 404, `ConflictError` 409
   from `src/errors.ts`. `src/http/error-response.ts` turns them into responses. Never build error responses elsewhere.
 

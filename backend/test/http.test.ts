@@ -6,4 +6,9 @@ describe('HTTP entry point', () => {
     expect(await call('GET', '/nope')).toEqual({ status: 404, body: { error: 'Route not found' } })
     expect((await call('GET', '/context')).status).toBe(404)
   })
+
+  it('refuses protected routes without a valid session', async () => {
+    expect(await call('GET', '/auth/me')).toEqual({ status: 401, body: { error: 'Please log in' } })
+    expect((await call('GET', '/auth/me', { cookie: 'session=forged' })).status).toBe(401)
+  })
 })
