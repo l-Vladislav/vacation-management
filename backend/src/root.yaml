@@ -102,14 +102,14 @@ paths:
     get:
       x-handler: handlers/requests#risk
       x-inputParser: handlers/requests#parseRisk
-      summary: Department coverage risk for the given dates, before submitting (requesters only)
+      summary: Department coverage risk for the given dates (at most 62 days), before submitting (requesters only)
       parameters:
         - { in: query, name: startDate, required: true, schema: { type: string, format: date } }
         - { in: query, name: endDate, required: true, schema: { type: string, format: date } }
         - { in: query, name: substituteId, schema: { type: integer } }
       responses:
         '200': { description: 'size, maxOff, substituteOff, atRisk' }
-        '400': { description: Invalid dates or substitute }
+        '400': { description: Invalid or too long dates, or invalid substitute }
         '401': { description: Not logged in }
         '403': { description: Only requesters }
 

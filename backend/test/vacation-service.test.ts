@@ -182,6 +182,9 @@ describe('own features', () => {
       substituteId: null,
     }
     expect(await coverage.risk(absence)).toMatchObject({ size: 3, maxOff: 1, atRisk: false })
+    await expect(
+      coverage.preview(alice, { startDate: '2026-12-10', endDate: '2027-02-10' }),
+    ).rejects.toThrow(ValidationError)
 
     await submit(bob, '2026-12-12', '2026-12-14')
     expect(await coverage.risk(absence)).toMatchObject({ maxOff: 2, atRisk: true })

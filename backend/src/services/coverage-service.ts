@@ -3,6 +3,7 @@ import { roles } from '../entities/role'
 import type { User } from '../entities/user'
 import type { VacationRequest } from '../entities/vacation-request'
 import { UnauthorizedError, ValidationError } from '../errors'
+import { countDays } from './dates'
 
 export interface ActiveRequests {
   findActiveInRange(from: string, to: string): Promise<VacationRequest[]>
@@ -25,6 +26,8 @@ export type Absence = {
 
 type AbsenceDates = Pick<Absence, 'startDate' | 'endDate'> & { substituteId?: number }
 
+const maxPreviewDays = 62
+
 export class CoverageService {
   readonly #requests: ActiveRequests
   readonly #users: DepartmentUsers
@@ -38,6 +41,8 @@ export class CoverageService {
     requireRole(user, roles.requester, 'Only requesters can check their own coverage')
     if (dates.endDate < dates.startDate)
       throw new ValidationError('End date must be on or after the start date')
+    if (countDays(dates.startDate, dates.endDate) > maxPreviewDays)
+      throw new ValidationError(`The coverage check is limited to ${maxPreviewDays} days`)
     const requester = await this.#users.findById(user.id)
     if (!requester) throw new UnauthorizedError(invalidSession)
     return this.risk({
