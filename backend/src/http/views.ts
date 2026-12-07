@@ -1,5 +1,6 @@
 import type { User } from '../entities/user'
 import type { VacationRequest } from '../entities/vacation-request'
+import { countDays } from '../services/dates'
 
 export const toUserView = ({ id, name, roleId, departmentId }: User) => ({
   id,
@@ -8,9 +9,9 @@ export const toUserView = ({ id, name, roleId, departmentId }: User) => ({
   departmentId,
 })
 
-export const toCurrentUser = (user: User, earliestStart: string) => ({
+export const toCurrentUser = (user: User, dates: { today: string; earliestStart: string }) => ({
   ...toUserView(user),
-  earliestStart,
+  ...dates,
 })
 
 export const toRequestView = (request: VacationRequest) => ({
@@ -23,4 +24,13 @@ export const toRequestView = (request: VacationRequest) => ({
   statusId: request.statusId,
   comment: request.comment,
   decidedByName: request.decidedBy?.name ?? null,
+})
+
+export const toCalendarView = (request: VacationRequest) => ({
+  id: request.id,
+  userName: request.user?.name ?? '',
+  startDate: request.startDate,
+  endDate: request.endDate,
+  days: countDays(request.startDate, request.endDate),
+  statusId: request.statusId,
 })

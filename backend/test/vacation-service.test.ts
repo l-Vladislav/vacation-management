@@ -115,3 +115,28 @@ describe('business rules', () => {
     await expect(submit(victor, '2026-12-10', '2026-12-10')).rejects.toThrow(ForbiddenError)
   })
 })
+
+describe('calendar', () => {
+  it('shows pending and approved requests in the range, not rejected or cancelled ones', async () => {
+    const approved = await submit(alice, '2026-12-10', '2026-12-12')
+    await service.approve(victor, approved.id)
+    await submit(bob, '2026-12-31', '2027-01-02')
+    const rejected = await submit(bob, '2026-12-15', '2026-12-16')
+    await service.reject(victor, rejected.id, 'No')
+    const cancelled = await submit(alice, '2026-12-20', '2026-12-21')
+    await service.cancel(alice, cancelled.id)
+    await submit(alice, '2027-01-10', '2027-01-11')
+
+    const result = await service.calendar('2026-12-01', '2026-12-31')
+    expect(result.map((r) => [r.userId, r.statusId])).toEqual([
+      [alice.id, statuses.approved],
+      [bob.id, statuses.pending],
+    ])
+  })
+
+  it('needs an ordered range of at most 62 days', async () => {
+    await expect(service.calendar('2026-12-01', '2027-01-31')).resolves.toBeDefined()
+    await expect(service.calendar('2026-12-01', '2027-02-01')).rejects.toThrow(ValidationError)
+    await expect(service.calendar('2026-12-02', '2026-12-01')).rejects.toThrow(ValidationError)
+  })
+})

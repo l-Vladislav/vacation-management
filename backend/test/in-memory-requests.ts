@@ -27,6 +27,12 @@ export class InMemoryRequests implements VacationRequestRepository {
     return (await this.findByUser(userId)).filter(isActive)
   }
 
+  async findActiveInRange(from: string, to: string) {
+    return this.#rows
+      .filter((row) => isActive(row) && row.startDate <= to && row.endDate >= from)
+      .map((row) => ({ ...row }))
+  }
+
   async findPage({ statusId, userId, page }: ListFilter) {
     const matching = this.#rows.filter(
       (row) => (!statusId || row.statusId === statusId) && (!userId || row.userId === userId),

@@ -1,5 +1,9 @@
 const dayMs = 24 * 60 * 60 * 1000
 
+export function countDays(startDate: string, endDate: string): number {
+  return (Date.parse(endDate) - Date.parse(startDate)) / dayMs + 1
+}
+
 export function addDays(date: string, days: number): string {
   return new Date(Date.parse(date) + days * dayMs).toISOString().slice(0, 10)
 }

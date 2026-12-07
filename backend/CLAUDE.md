@@ -29,7 +29,7 @@
 - Explicit column types in decorators (`@Column('varchar')`, `@Column('date')`), snake_case column names via `name:`.
 - Dates are `YYYY-MM-DD` strings everywhere; the `pg` DATE parser is disabled in `src/db/data-source.ts` so no timezone shifts a day.
   "Today" comes from the injected clock, `today()` in `src/services/dates.ts` (`Asia/Jerusalem`).
-  The frontend has no clock or working-day rules: `/auth/me` gives it `earliestStart`.
+  The frontend has no clock or working-day rules: `/auth/me` gives it `today` and `earliestStart`.
 - Timestamps (`created_at`, `decided_at`) are `timestamptz`.
 - Rule 2 is also a database constraint: `vacation_requests_no_overlap` (exclusion on `user_id` and `daterange`, needs `btree_gist`).
   The repository maps its violation to `ConflictError`, because two requests sent at once can both pass the service check.

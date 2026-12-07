@@ -171,3 +171,16 @@ paths:
         '200': { description: Requesters }
         '401': { description: Not logged in }
         '403': { description: Only validators }
+
+  /calendar:
+    get:
+      x-handler: handlers/requests#calendar
+      x-inputParser: handlers/requests#parseRange
+      summary: Pending and approved requests overlapping a date range (at most 62 days)
+      parameters:
+        - { in: query, name: from, required: true, schema: { type: string, format: date } }
+        - { in: query, name: to, required: true, schema: { type: string, format: date } }
+      responses:
+        '200': { description: Requests in the range, by start date }
+        '400': { description: Invalid or too long range }
+        '401': { description: Not logged in }

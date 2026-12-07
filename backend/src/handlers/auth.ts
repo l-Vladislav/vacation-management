@@ -14,7 +14,7 @@ export const parseLogin = (event: CommonEvent): LoginInput => loginSchema.parse(
 export const login: HandlerFn<LoginInput> = async ({ email, password }) => {
   const { auth, vacations } = await getServices()
   const { token, user } = await auth.login(email, password)
-  return new Response(200, toCurrentUser(user, vacations.earliestStart()), setSession(token))
+  return new Response(200, toCurrentUser(user, vacations.dates()), setSession(token))
 }
 
 export const logout: HandlerFn = async () => new Response(200, {}, clearSession())

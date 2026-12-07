@@ -17,7 +17,7 @@ export const statusNames: Record<StatusId, string> = {
 
 export type User = { id: number; name: string; roleId: RoleId; departmentId: number }
 
-export type CurrentUser = User & { earliestStart: string }
+export type CurrentUser = User & { today: string; earliestStart: string }
 
 export type VacationRequest = {
   id: number
@@ -29,6 +29,15 @@ export type VacationRequest = {
   statusId: StatusId
   comment: string | null
   decidedByName: string | null
+}
+
+export type CalendarEntry = {
+  id: number
+  userName: string
+  startDate: string
+  endDate: string
+  days: number
+  statusId: StatusId
 }
 
 export type RequestForm = { startDate: string; endDate: string; reason: string }

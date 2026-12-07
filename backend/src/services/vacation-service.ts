@@ -3,7 +3,7 @@ import { roles } from '../entities/role'
 import type { VacationRequest } from '../entities/vacation-request'
 import { statuses, type StatusId } from '../entities/status'
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../errors'
-import { addWorkingDays } from './dates'
+import { addWorkingDays, countDays } from './dates'
 
 export type RequestInput = { startDate: string; endDate: string; reason?: string }
 export type NewRequest = Pick<VacationRequest, 'userId' | 'startDate' | 'endDate' | 'reason'>
@@ -20,6 +20,7 @@ export interface VacationRequestRepository {
   findByUser(userId: number): Promise<VacationRequest[]>
   findActiveByUser(userId: number): Promise<VacationRequest[]>
   findPage(filter: ListFilter): Promise<{ items: VacationRequest[]; total: number }>
+  findActiveInRange(from: string, to: string): Promise<VacationRequest[]>
   create(request: NewRequest): Promise<VacationRequest>
   updatePending(id: number, changes: PendingChanges): Promise<VacationRequest | null>
 }
@@ -27,6 +28,7 @@ export interface VacationRequestRepository {
 export const overlapMessage = 'These dates overlap another of your requests'
 const noticeWorkingDays = 3
 export const pageSize = 10
+const maxCalendarDays = 62
 const notPendingToChange = 'Only pending requests can be changed'
 const notPendingToDecide = 'Only pending requests can be approved or rejected'
 const decideMessage = 'Only validators can approve or reject requests'
@@ -56,6 +58,10 @@ export class VacationService {
     this.#checkDates(input)
     await this.#checkOverlap(user, input)
     return this.#requests.create({ userId: user.id, ...toRecord(input) })
+  }
+
+  dates(): { today: string; earliestStart: string } {
+    return { today: this.#today(), earliestStart: this.earliestStart() }
   }
 
   earliestStart(): string {
@@ -96,6 +102,13 @@ export class VacationService {
     const text = comment?.trim()
     if (!text) throw new ValidationError('A comment is required to reject a request')
     return this.#decide(user, id, statuses.rejected, text)
+  }
+
+  async calendar(from: string, to: string): Promise<VacationRequest[]> {
+    if (to < from) throw new ValidationError('"to" must be on or after "from"')
+    if (countDays(from, to) > maxCalendarDays)
+      throw new ValidationError(`The calendar range is limited to ${maxCalendarDays} days`)
+    return this.#requests.findActiveInRange(from, to)
   }
 
   async #decide(user: AuthUser, id: number, statusId: StatusId, comment: string | null) {
