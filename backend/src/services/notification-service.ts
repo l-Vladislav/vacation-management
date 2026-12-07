@@ -24,31 +24,35 @@ export class NotificationService {
     this.#mailer = mailer
   }
 
-  async requestSubmitted(request: VacationRequest): Promise<void> {
-    const author = request.user!.name
-    for (const validator of await this.#users.findValidators()) {
-      await this.#send({
-        to: validator.email,
-        subject: `New vacation request from ${author}`,
-        text: `${author} asks for ${describeDates(request)}. Please approve or reject it.`,
-      })
-    }
-  }
-
-  async requestDecided(request: VacationRequest): Promise<void> {
-    const decision = request.statusId === statuses.approved ? 'approved' : 'rejected'
-    const note = request.comment ? ` Comment: ${request.comment}` : ''
-    await this.#send({
-      to: request.user!.email,
-      subject: `Your vacation request was ${decision}`,
-      text: `Your request for ${describeDates(request)} was ${decision}.${note}`,
+  requestSubmitted(request: VacationRequest): Promise<void> {
+    return this.#notify(async () => {
+      const author = request.user!.name
+      for (const validator of await this.#users.findValidators()) {
+        await this.#mailer.send({
+          to: validator.email,
+          subject: `New vacation request from ${author}`,
+          text: `${author} asks for ${describeDates(request)}. Please approve or reject it.`,
+        })
+      }
     })
   }
 
-  // The action is already saved: a failed mail is logged and must not turn it into an error.
-  async #send(mail: Mail) {
+  requestDecided(request: VacationRequest): Promise<void> {
+    return this.#notify(async () => {
+      const decision = request.statusId === statuses.approved ? 'approved' : 'rejected'
+      const note = request.comment ? ` Comment: ${request.comment}` : ''
+      await this.#mailer.send({
+        to: request.user!.email,
+        subject: `Your vacation request was ${decision}`,
+        text: `Your request for ${describeDates(request)} was ${decision}.${note}`,
+      })
+    })
+  }
+
+  // The action is already saved: a failed notification is logged and must not turn it into an error.
+  async #notify(send: () => Promise<void>) {
     try {
-      await this.#mailer.send(mail)
+      await send()
     } catch (error) {
       console.error(error)
     }

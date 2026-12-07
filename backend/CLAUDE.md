@@ -17,7 +17,7 @@
   the event on start and every minute in place of the EventBridge schedule.
 - Emails belong to the notifications feature: `VacationService` calls `NotificationService`, which sends through a
   `Mailer`. Validators hear about new requests, requesters about decisions (manual or automatic).
-  Locally `consoleMailer` prints the mails to the backend console. A failed mail is logged, never thrown: the action is already saved.
+  Locally `consoleMailer` prints the mails to the backend console. A failed notification (the validator lookup or a mail) is logged, never thrown: the action is already saved.
 - CEF quirks: the body is a raw string (`readJson`), query values are not URL-decoded, the port is `process.argv[3]` (default 8888).
 
 ## Services and errors

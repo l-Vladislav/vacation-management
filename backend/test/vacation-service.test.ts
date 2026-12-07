@@ -176,16 +176,25 @@ describe('calendar', () => {
 })
 
 describe('requests with no decision', () => {
-  it('cannot be approved once their start date comes and are rejected with a comment', async () => {
+  it('cannot be approved once their start date comes, but can still be rejected', async () => {
+    const due = await submit(alice, '2026-12-10', '2026-12-11')
+
+    today = '2026-12-10'
+    await expect(service.approve(victor, due.id)).rejects.toThrow(
+      'A request cannot be approved on or after its start date',
+    )
+    await expect(service.reject(victor, due.id, 'Too late')).resolves.toMatchObject({
+      statusId: statuses.rejected,
+    })
+  })
+
+  it('are rejected automatically with a comment on their start date', async () => {
     const due = await submit(alice, '2026-12-10', '2026-12-11')
     const approved = await submit(bob, '2026-12-10', '2026-12-10')
     await service.approve(victor, approved.id)
     await submit(carol, '2026-12-14', '2026-12-14')
 
     today = '2026-12-10'
-    await expect(service.approve(victor, due.id)).rejects.toThrow(
-      'A request cannot be approved on or after its start date',
-    )
     expect(await service.rejectUnanswered()).toBe(1)
     expect(await service.listMine(alice)).toMatchObject([
       {
@@ -272,7 +281,9 @@ describe('email notifications', () => {
     await expect(service.approve(victor, request.id)).resolves.toMatchObject({
       statusId: statuses.approved,
     })
-    expect(logged).toHaveBeenCalledTimes(2)
+    vi.spyOn(directory, 'findValidators').mockRejectedValueOnce(new Error('Database is down'))
+    await expect(submit(bob, '2026-12-10', '2026-12-11')).resolves.toBeDefined()
+    expect(logged).toHaveBeenCalledTimes(3)
     logged.mockRestore()
   })
 })
