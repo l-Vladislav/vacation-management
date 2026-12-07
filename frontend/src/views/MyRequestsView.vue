@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, onWatcherCleanup, reactive, ref, watch } from 'vue'
 import { api, errorMessage } from '@/api/client'
-import { statuses, type RequestForm, type User, type VacationRequest } from '@/api/types'
+import { statuses, type RequestForm, type Risk, type User, type VacationRequest } from '@/api/types'
 import DecisionNote from '@/components/DecisionNote.vue'
+import RiskNote from '@/components/RiskNote.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -43,6 +44,7 @@ const actionError = ref('')
 const busy = ref(false)
 const colleagues = ref<User[]>([])
 const colleaguesError = ref('')
+const risk = ref<Risk | null>(null)
 const earliestStart = useAuthStore().user!.earliestStart
 
 onMounted(async () => {
@@ -53,6 +55,28 @@ onMounted(async () => {
     colleaguesError.value = errorMessage(e)
   }
 })
+
+watch(
+  () => [form.startDate, form.endDate, form.substituteId],
+  async () => {
+    risk.value = null
+    if (!form.startDate || !form.endDate || form.endDate < form.startDate) return
+    const controller = new AbortController()
+    onWatcherCleanup(() => controller.abort())
+    const params = {
+      startDate: form.startDate,
+      endDate: form.endDate,
+      substituteId: form.substituteId ?? undefined,
+    }
+    try {
+      risk.value = (
+        await api.get<Risk>('/requests/risk', { params, signal: controller.signal })
+      ).data
+    } catch {
+      // The preview is a hint only; the submit reports real errors.
+    }
+  },
+)
 
 function resetForm() {
   Object.assign(form, emptyForm())
@@ -139,6 +163,7 @@ async function cancel(request: VacationRequest) {
               </NativeSelectOption>
             </NativeSelect>
             <p v-if="colleaguesError" class="text-sm text-destructive">{{ colleaguesError }}</p>
+            <RiskNote v-if="risk" :risk="risk" />
           </div>
           <div class="grid gap-2 sm:col-span-2">
             <Label for="reason">Reason (optional)</Label>

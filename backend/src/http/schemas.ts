@@ -5,6 +5,16 @@ const date = (name: string) => z.iso.date({ error: `${name} must be a date in YY
 
 export const rangeSchema = z.object({ from: date('"from"'), to: date('"to"') })
 
+export const riskSchema = z.object({
+  startDate: date('Start date'),
+  endDate: date('End date'),
+  substituteId: z.coerce
+    .number({ error: 'Invalid substitute' })
+    .int({ error: 'Invalid substitute' })
+    .positive({ error: 'Invalid substitute' })
+    .optional(),
+})
+
 export const loginSchema = z.object({
   email: z.string({ error: 'Email is required' }).min(1, { error: 'Email is required' }),
   password: z.string({ error: 'Password is required' }).min(1, { error: 'Password is required' }),

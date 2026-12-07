@@ -78,7 +78,7 @@ paths:
         - { name: userId, in: query, schema: { type: integer } }
         - { name: page, in: query, schema: { type: integer, default: 1 } }
       responses:
-        '200': { description: 'One page of 10: items, total, pageSize' }
+        '200': { description: 'One page of 10: items (pending ones with risk), total, pageSize' }
         '400': { description: Invalid filter }
         '401': { description: Not logged in }
         '403': { description: Only validators }
@@ -97,6 +97,21 @@ paths:
         '401': { description: Not logged in }
         '403': { description: Only requesters }
         '409': { description: Overlaps another request, or the substitute is away }
+
+  /requests/risk:
+    get:
+      x-handler: handlers/requests#risk
+      x-inputParser: handlers/requests#parseRisk
+      summary: Department coverage risk for the given dates, before submitting (requesters only)
+      parameters:
+        - { in: query, name: startDate, required: true, schema: { type: string, format: date } }
+        - { in: query, name: endDate, required: true, schema: { type: string, format: date } }
+        - { in: query, name: substituteId, schema: { type: integer } }
+      responses:
+        '200': { description: 'size, maxOff, substituteOff, atRisk' }
+        '400': { description: Invalid dates or substitute }
+        '401': { description: Not logged in }
+        '403': { description: Only requesters }
 
   /requests/:id:
     put:
@@ -192,6 +207,9 @@ paths:
         - { in: query, name: from, required: true, schema: { type: string, format: date } }
         - { in: query, name: to, required: true, schema: { type: string, format: date } }
       responses:
-        '200': { description: Requests in the range, by start date }
+        '200':
+          {
+            description: 'Requests in the range, by start date (pending ones with risk for validators)',
+          }
         '400': { description: Invalid or too long range }
         '401': { description: Not logged in }

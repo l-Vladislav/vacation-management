@@ -31,7 +31,10 @@ export type VacationRequest = {
   statusId: StatusId
   comment: string | null
   decidedByName: string | null
+  risk: Risk | null
 }
+
+export type Risk = { size: number; maxOff: number; substituteOff: boolean; atRisk: boolean }
 
 export type CalendarEntry = {
   id: number
@@ -41,6 +44,7 @@ export type CalendarEntry = {
   days: number
   substituteName: string | null
   statusId: StatusId
+  risk: Risk | null
 }
 
 export type RequestForm = {

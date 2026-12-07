@@ -3,6 +3,7 @@ import { roles } from '../entities/role'
 import type { VacationRequest } from '../entities/vacation-request'
 import { statuses, type StatusId } from '../entities/status'
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../errors'
+import type { Absence, CoverageService, Risk } from './coverage-service'
 import { addWorkingDays, countDays } from './dates'
 import type { UserFinder } from './user-service'
 
@@ -29,6 +30,7 @@ export type PendingChanges = Partial<
     | 'decidedAt'
   >
 >
+export type WithRisk = VacationRequest & { risk: Risk | null }
 export type ListFilter = { statusId?: StatusId; userId?: number; page: number }
 
 export interface VacationRequestRepository {
@@ -61,18 +63,29 @@ const toRecord = (input: RequestInput) => ({
   substituteId: input.substituteId ?? null,
 })
 
+const absenceOf = (request: VacationRequest): Absence => ({
+  userId: request.userId,
+  departmentId: request.user!.departmentId,
+  startDate: request.startDate,
+  endDate: request.endDate,
+  substituteId: request.substituteId,
+})
+
 export class VacationService {
   readonly #requests: VacationRequestRepository
   readonly #users: Pick<UserFinder, 'findById'>
+  readonly #coverage: Pick<CoverageService, 'risk'>
   readonly #today: () => string
 
   constructor(
     requests: VacationRequestRepository,
     users: Pick<UserFinder, 'findById'>,
+    coverage: Pick<CoverageService, 'risk'>,
     today: () => string,
   ) {
     this.#requests = requests
     this.#users = users
+    this.#coverage = coverage
     this.#today = today
   }
 
@@ -109,12 +122,10 @@ export class VacationService {
     return this.#updatePending(id, { statusId: statuses.cancelled }, notPendingToChange)
   }
 
-  async list(
-    user: AuthUser,
-    filter: ListFilter,
-  ): Promise<{ items: VacationRequest[]; total: number }> {
+  async list(user: AuthUser, filter: ListFilter): Promise<{ items: WithRisk[]; total: number }> {
     requireRole(user, roles.validator, 'Only validators can see all requests')
-    return this.#requests.findPage(filter)
+    const { items, total } = await this.#requests.findPage(filter)
+    return { items: await this.#withRisk(items), total }
   }
 
   async approve(user: AuthUser, id: number): Promise<VacationRequest> {
@@ -129,11 +140,13 @@ export class VacationService {
     return this.#decide(user, id, statuses.rejected, text)
   }
 
-  async calendar(from: string, to: string): Promise<VacationRequest[]> {
+  async calendar(user: AuthUser, from: string, to: string): Promise<WithRisk[]> {
     if (to < from) throw new ValidationError('"to" must be on or after "from"')
     if (countDays(from, to) > maxCalendarDays)
       throw new ValidationError(`The calendar range is limited to ${maxCalendarDays} days`)
-    return this.#requests.findActiveInRange(from, to)
+    const requests = await this.#requests.findActiveInRange(from, to)
+    if (user.roleId === roles.validator) return this.#withRisk(requests)
+    return requests.map((request) => ({ ...request, risk: null }))
   }
 
   async #decide(user: AuthUser, id: number, statusId: StatusId, comment: string | null) {
@@ -146,6 +159,19 @@ export class VacationService {
     const updated = await this.#requests.updatePending(id, changes)
     if (!updated) throw new ConflictError(conflictMessage)
     return updated
+  }
+
+  // Computed on read, so the validator sees absences booked after the request.
+  #withRisk(requests: VacationRequest[]): Promise<WithRisk[]> {
+    return Promise.all(
+      requests.map(async (request) => ({
+        ...request,
+        risk:
+          request.statusId === statuses.pending
+            ? await this.#coverage.risk(absenceOf(request))
+            : null,
+      })),
+    )
   }
 
   async #checkOwnPending(user: AuthUser, id: number): Promise<void> {

@@ -4,12 +4,14 @@ import { createDataSource } from './db/data-source'
 import { TypeOrmUsers } from './repositories/typeorm-users'
 import { TypeOrmVacationRequests } from './repositories/typeorm-vacation-requests'
 import { AuthService } from './services/auth-service'
+import { CoverageService } from './services/coverage-service'
 import { today } from './services/dates'
 import { UserService } from './services/user-service'
 import { VacationService } from './services/vacation-service'
 
 export type Services = {
   auth: AuthService
+  coverage: CoverageService
   users: UserService
   vacations: VacationService
 }
@@ -17,10 +19,13 @@ export type Services = {
 async function createServices(): Promise<Services> {
   const dataSource = await createDataSource().initialize()
   const users = new TypeOrmUsers(dataSource)
+  const requests = new TypeOrmVacationRequests(dataSource)
+  const coverage = new CoverageService(requests, users)
   return {
     auth: new AuthService(users, getTokens()),
+    coverage,
     users: new UserService(users),
-    vacations: new VacationService(new TypeOrmVacationRequests(dataSource), users, today),
+    vacations: new VacationService(requests, users, coverage, today),
   }
 }
 
