@@ -14,7 +14,8 @@ export function useLoader<T>(load: (signal: AbortSignal) => Promise<T>) {
     loading.value = true
     error.value = ''
     try {
-      data.value = await load(current.signal)
+      const result = await load(current.signal)
+      if (controller === current) data.value = result
     } catch (e) {
       if (controller === current) error.value = errorMessage(e)
     } finally {
