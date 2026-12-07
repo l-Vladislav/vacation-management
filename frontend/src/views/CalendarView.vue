@@ -19,8 +19,10 @@ import {
 import { useLoader } from '@/composables/useLoader'
 import { addDays, addMonths, formatDate, monthWeeks, weekDays } from '@/lib/dates'
 import { useAuthStore } from '@/stores/auth'
+import { usePendingStore } from '@/stores/pending'
 
 const auth = useAuthStore()
+const pending = usePendingStore()
 const today = auth.user!.today
 const isValidator = auth.user!.roleId === roles.validator
 const anchor = ref(today)
@@ -106,7 +108,7 @@ async function decide(request: CalendarEntry, action: 'approve' | 'reject', comm
   } finally {
     busy.value = false
   }
-  await Promise.all([reload(), outTodayAndNext.value?.reload()])
+  await Promise.all([reload(), outTodayAndNext.value?.reload(), pending.refresh()])
   if (selected.value) selected.value = data.value?.find((entry) => entry.id === request.id) ?? null
   if (selected.value?.statusId !== statuses.pending) rejectOpen.value = false
 }
@@ -208,7 +210,13 @@ async function decide(request: CalendarEntry, action: 'approve' | 'reject', comm
         <p v-if="actionError && !rejectOpen" class="text-sm text-destructive">{{ actionError }}</p>
         <DialogFooter v-if="isValidator && selected.statusId === statuses.pending">
           <Button variant="destructive" :disabled="busy" @click="startReject">Reject</Button>
-          <Button :disabled="busy" @click="decide(selected, 'approve')">Approve</Button>
+          <Button
+            v-if="selected.startDate > today"
+            :disabled="busy"
+            @click="decide(selected, 'approve')"
+          >
+            Approve
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

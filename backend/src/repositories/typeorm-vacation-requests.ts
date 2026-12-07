@@ -94,4 +94,8 @@ export class TypeOrmVacationRequests implements VacationRequestRepository {
     if (!result.affected) return null
     return this.#repository.findOneOrFail({ where: { id }, relations: withNames })
   }
+
+  findPendingStartingBy(date: string) {
+    return this.#repository.findBy({ statusId: statuses.pending, startDate: LessThanOrEqual(date) })
+  }
 }

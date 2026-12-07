@@ -6,6 +6,7 @@ import { statuses } from '../entities/status'
 import { User } from '../entities/user'
 import { VacationRequest } from '../entities/vacation-request'
 import { addDays, today } from '../services/dates'
+import { unansweredComment } from '../services/vacation-service'
 import { createDataSource } from './data-source'
 
 const departments = ['Development', 'Support', 'Management']
@@ -86,7 +87,7 @@ async function seed() {
         statusId: statuses.rejected,
         decidedById: null,
         decidedAt: new Date(day(0)),
-        comment: 'Rejected automatically: not decided before the start date',
+        comment: unansweredComment,
       },
       {
         userId: id('Omer'),

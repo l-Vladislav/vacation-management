@@ -69,4 +69,10 @@ export class InMemoryRequests implements VacationRequestRepository {
     Object.assign(row, changes)
     return { ...row }
   }
+
+  async findPendingStartingBy(date: string) {
+    return this.#rows
+      .filter((row) => row.statusId === statuses.pending && row.startDate <= date)
+      .map((row) => ({ ...row }))
+  }
 }

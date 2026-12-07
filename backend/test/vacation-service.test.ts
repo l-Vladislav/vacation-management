@@ -1,10 +1,11 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthUser } from '../src/auth/auth-user'
 import { roles } from '../src/entities/role'
 import { statuses } from '../src/entities/status'
 import type { User } from '../src/entities/user'
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../src/errors'
 import { CoverageService } from '../src/services/coverage-service'
+import { NotificationService, type Mail } from '../src/services/notification-service'
 import { VacationService } from '../src/services/vacation-service'
 import { InMemoryRequests } from './in-memory-requests'
 
@@ -17,22 +18,34 @@ const users = [
   { ...bob, name: 'Bob', departmentId: 1 },
   { ...victor, name: 'Victor', departmentId: 2 },
   { ...carol, name: 'Carol', departmentId: 1 },
-] as User[]
+].map((u) => ({ ...u, email: `${u.name.toLowerCase()}@example.com` })) as User[]
 const directory = {
   findById: async (id: number) => users.find((u) => u.id === id) ?? null,
   countRequesters: async (departmentId: number) =>
     users.filter((u) => u.roleId === roles.requester && u.departmentId === departmentId).length,
+  findValidators: async () => users.filter((u) => u.roleId === roles.validator),
 }
 
 let service: VacationService
 let coverage: CoverageService
 let today: string
+let sent: Mail[]
+let mailFails: boolean
 
 beforeEach(() => {
   today = '2026-12-07'
   const requests = new InMemoryRequests(users)
   coverage = new CoverageService(requests, directory)
-  service = new VacationService(requests, directory, coverage, () => today)
+  sent = []
+  mailFails = false
+  const mailer = {
+    send: async (mail: Mail) => {
+      if (mailFails) throw new Error('Mail server is down')
+      sent.push(mail)
+    },
+  }
+  const notifications = new NotificationService(directory, mailer)
+  service = new VacationService(requests, directory, coverage, notifications, () => today)
 })
 
 const submit = (user: AuthUser, startDate: string, endDate: string) =>
@@ -162,6 +175,43 @@ describe('calendar', () => {
   })
 })
 
+describe('requests with no decision', () => {
+  it('cannot be approved once their start date comes, but can still be rejected', async () => {
+    const due = await submit(alice, '2026-12-10', '2026-12-11')
+
+    today = '2026-12-10'
+    await expect(service.approve(victor, due.id)).rejects.toThrow(
+      'A request cannot be approved on or after its start date',
+    )
+    await expect(service.reject(victor, due.id, 'Too late')).resolves.toMatchObject({
+      statusId: statuses.rejected,
+    })
+  })
+
+  it('are rejected automatically with a comment on their start date', async () => {
+    const due = await submit(alice, '2026-12-10', '2026-12-11')
+    const approved = await submit(bob, '2026-12-10', '2026-12-10')
+    await service.approve(victor, approved.id)
+    await submit(carol, '2026-12-14', '2026-12-14')
+
+    today = '2026-12-10'
+    expect(await service.rejectUnanswered()).toBe(1)
+    expect(await service.listMine(alice)).toMatchObject([
+      {
+        id: due.id,
+        statusId: statuses.rejected,
+        comment: 'No decision before the start date',
+        decidedById: null,
+      },
+    ])
+    expect(await service.listMine(carol)).toMatchObject([{ statusId: statuses.pending }])
+    expect(sent.at(-1)).toMatchObject({
+      to: 'alice@example.com',
+      subject: 'Your vacation request was rejected',
+    })
+  })
+})
+
 describe('own features', () => {
   it('a substitute is a colleague from the department who is not away on the same dates', async () => {
     const withSubstitute = (substituteId: number) =>
@@ -202,5 +252,41 @@ describe('own features', () => {
     expect(items.find((r) => r.id === request.id)?.risk).toMatchObject({ maxOff: 2, atRisk: true })
     const calendar = await service.calendar(alice, '2026-12-01', '2026-12-31')
     expect(calendar.every((r) => r.risk === null)).toBe(true)
+  })
+})
+
+describe('email notifications', () => {
+  it('tell validators about a new request and the requester about the decision', async () => {
+    const request = await submit(alice, '2026-12-10', '2026-12-11')
+    expect(sent).toEqual([
+      {
+        to: 'victor@example.com',
+        subject: 'New vacation request from Alice',
+        text: 'Alice asks for 2026-12-10 to 2026-12-11. Please approve or reject it.',
+      },
+    ])
+
+    await service.reject(victor, request.id, 'Release week')
+    expect(sent.at(-1)).toEqual({
+      to: 'alice@example.com',
+      subject: 'Your vacation request was rejected',
+      text: 'Your request for 2026-12-10 to 2026-12-11 was rejected. Comment: Release week',
+    })
+  })
+
+  it('do not fail a saved action when a notification fails', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    mailFails = true
+    const request = await submit(alice, '2026-12-10', '2026-12-11')
+    await expect(service.approve(victor, request.id)).resolves.toMatchObject({
+      statusId: statuses.approved,
+    })
+    const lookup = vi
+      .spyOn(directory, 'findValidators')
+      .mockRejectedValue(new Error('Database is down'))
+    await expect(submit(bob, '2026-12-10', '2026-12-11')).resolves.toBeDefined()
+    expect(logged).toHaveBeenCalledTimes(3)
+    lookup.mockRestore()
+    logged.mockRestore()
   })
 })

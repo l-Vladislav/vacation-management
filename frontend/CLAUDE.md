@@ -1,7 +1,7 @@
 # Frontend rules
 
 - `<script setup lang="ts">` and the Composition API only.
-- Pinia setup stores (`defineStore('x', () => { ... })`). Only shared state goes to a store: the logged-in user (`auth`).
+- Pinia setup stores (`defineStore('x', () => { ... })`). Only shared state goes to a store: the logged-in user (`auth`) and the validator's pending count (`pending`).
 - All HTTP goes through the Axios instance in `src/api/client.ts`. The 401 interceptor is registered in `src/main.ts`,
   because it needs the router and the store and `client.ts` must not import them (import cycle).
 - Show API errors with `errorMessage(error)` from `client.ts`; the backend always answers `{ "error": string }`.

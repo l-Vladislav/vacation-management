@@ -155,7 +155,7 @@ paths:
         '401': { description: Not logged in }
         '403': { description: Only validators }
         '404': { description: Request not found }
-        '409': { description: The request is not pending }
+        '409': { description: The request is not pending or its start date has come }
 
   /requests/:id/reject:
     post:
@@ -206,6 +206,16 @@ paths:
       responses:
         '200': { description: Departments }
         '401': { description: Not logged in }
+
+  /jobs/reject-unanswered:
+    put:
+      x-handler: handlers/jobs#rejectUnanswered
+      x-inputParser: handlers/jobs#parseInvoke
+      summary: Reject pending requests whose start date has come (Lambda invoke only, run on a schedule)
+      security: []
+      responses:
+        '200': { description: The number of rejected requests }
+        '404': { description: Not a Lambda invoke }
 
   /calendar:
     get:

@@ -4,9 +4,10 @@ import { roles } from '../entities/role'
 import { User } from '../entities/user'
 import type { UserLookup } from '../services/auth-service'
 import type { DepartmentUsers } from '../services/coverage-service'
+import type { ValidatorFinder } from '../services/notification-service'
 import type { UserFinder } from '../services/user-service'
 
-export class TypeOrmUsers implements UserLookup, UserFinder, DepartmentUsers {
+export class TypeOrmUsers implements UserLookup, UserFinder, DepartmentUsers, ValidatorFinder {
   readonly #repository: Repository<User>
   readonly #departments: Repository<Department>
 
@@ -29,6 +30,10 @@ export class TypeOrmUsers implements UserLookup, UserFinder, DepartmentUsers {
 
   findRequesters() {
     return this.#repository.find({ where: { roleId: roles.requester }, order: { name: 'ASC' } })
+  }
+
+  findValidators() {
+    return this.#repository.findBy({ roleId: roles.validator })
   }
 
   findDepartments() {

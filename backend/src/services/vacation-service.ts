@@ -5,6 +5,7 @@ import { statuses, type StatusId } from '../entities/status'
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../errors'
 import type { Absence, CoverageService, Risk } from './coverage-service'
 import { addWorkingDays, countDays } from './dates'
+import type { NotificationService } from './notification-service'
 import type { UserFinder } from './user-service'
 
 export type RequestInput = {
@@ -41,6 +42,7 @@ export interface VacationRequestRepository {
   findActiveInRange(from: string, to: string): Promise<VacationRequest[]>
   create(request: NewRequest): Promise<VacationRequest>
   updatePending(id: number, changes: PendingChanges): Promise<VacationRequest | null>
+  findPendingStartingBy(date: string): Promise<VacationRequest[]>
 }
 
 export const overlapMessage = 'These dates overlap another of your requests'
@@ -50,6 +52,8 @@ const maxCalendarDays = 62
 const notPendingToChange = 'Only pending requests can be changed'
 const notPendingToDecide = 'Only pending requests can be approved or rejected'
 const decideMessage = 'Only validators can approve or reject requests'
+const startedToApprove = 'A request cannot be approved on or after its start date'
+export const unansweredComment = 'No decision before the start date'
 
 type DateRange = { startDate: string; endDate: string }
 
@@ -75,17 +79,20 @@ export class VacationService {
   readonly #requests: VacationRequestRepository
   readonly #users: Pick<UserFinder, 'findById'>
   readonly #coverage: Pick<CoverageService, 'risk'>
+  readonly #notifications: Pick<NotificationService, 'requestSubmitted' | 'requestDecided'>
   readonly #today: () => string
 
   constructor(
     requests: VacationRequestRepository,
     users: Pick<UserFinder, 'findById'>,
     coverage: Pick<CoverageService, 'risk'>,
+    notifications: Pick<NotificationService, 'requestSubmitted' | 'requestDecided'>,
     today: () => string,
   ) {
     this.#requests = requests
     this.#users = users
     this.#coverage = coverage
+    this.#notifications = notifications
     this.#today = today
   }
 
@@ -94,7 +101,9 @@ export class VacationService {
     this.#checkDates(input)
     await this.#checkSubstitute(user, input)
     await this.#checkOverlap(user, input)
-    return this.#requests.create({ userId: user.id, ...toRecord(input) })
+    const created = await this.#requests.create({ userId: user.id, ...toRecord(input) })
+    await this.#notifications.requestSubmitted(created)
+    return created
   }
 
   dates(): { today: string; earliestStart: string } {
@@ -149,10 +158,31 @@ export class VacationService {
     return requests.map((request) => ({ ...request, risk: null }))
   }
 
+  async rejectUnanswered(): Promise<number> {
+    const changes = {
+      statusId: statuses.rejected,
+      comment: unansweredComment,
+      decidedAt: new Date(),
+    }
+    let rejected = 0
+    for (const request of await this.#requests.findPendingStartingBy(this.#today())) {
+      const saved = await this.#requests.updatePending(request.id, changes)
+      if (!saved) continue
+      await this.#notifications.requestDecided(saved)
+      rejected++
+    }
+    return rejected
+  }
+
   async #decide(user: AuthUser, id: number, statusId: StatusId, comment: string | null) {
-    await this.#find(id)
+    const request = await this.#find(id)
+    if (request.statusId !== statuses.pending) throw new ConflictError(notPendingToDecide)
+    if (statusId === statuses.approved && request.startDate <= this.#today())
+      throw new ConflictError(startedToApprove)
     const decision = { statusId, comment, decidedById: user.id, decidedAt: new Date() }
-    return this.#updatePending(id, decision, notPendingToDecide)
+    const saved = await this.#updatePending(id, decision, notPendingToDecide)
+    await this.#notifications.requestDecided(saved)
+    return saved
   }
 
   async #updatePending(id: number, changes: PendingChanges, conflictMessage: string) {
