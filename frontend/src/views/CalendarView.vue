@@ -89,6 +89,7 @@ async function decide(request: CalendarEntry, action: 'approve' | 'reject', comm
   }
   await reload()
   if (selected.value) selected.value = data.value?.find((entry) => entry.id === request.id) ?? null
+  if (selected.value?.statusId !== statuses.pending) rejectOpen.value = false
 }
 </script>
 
@@ -150,7 +151,7 @@ async function decide(request: CalendarEntry, action: 'approve' | 'reject', comm
         </div>
       </template>
     </div>
-    <p v-if="data && !data.length" class="text-muted-foreground">
+    <p v-if="data && !data.length && !error" class="text-muted-foreground">
       Nobody is on vacation this {{ view }}.
     </p>
 
