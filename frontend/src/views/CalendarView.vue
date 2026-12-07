@@ -210,7 +210,13 @@ async function decide(request: CalendarEntry, action: 'approve' | 'reject', comm
         <p v-if="actionError && !rejectOpen" class="text-sm text-destructive">{{ actionError }}</p>
         <DialogFooter v-if="isValidator && selected.statusId === statuses.pending">
           <Button variant="destructive" :disabled="busy" @click="startReject">Reject</Button>
-          <Button :disabled="busy" @click="decide(selected, 'approve')">Approve</Button>
+          <Button
+            v-if="selected.startDate > today"
+            :disabled="busy"
+            @click="decide(selected, 'approve')"
+          >
+            Approve
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

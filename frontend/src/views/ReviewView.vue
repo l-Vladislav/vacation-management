@@ -25,6 +25,7 @@ import {
 } from '@/components/ui/table'
 import { useLoader } from '@/composables/useLoader'
 import { formatDate } from '@/lib/dates'
+import { useAuthStore } from '@/stores/auth'
 import { usePendingStore } from '@/stores/pending'
 
 const filter = reactive({ statusId: '' as StatusId | '', userId: '' as number | '', page: 1 })
@@ -33,6 +34,7 @@ const usersError = ref('')
 const actionError = ref('')
 const busy = ref(false)
 const pending = usePendingStore()
+const today = useAuthStore().user!.today
 const rejecting = ref<VacationRequest | null>(null)
 const rejectOpen = computed({
   get: () => rejecting.value !== null,
@@ -162,13 +164,18 @@ async function decide(request: VacationRequest, action: 'approve' | 'reject', co
             </TableCell>
             <TableCell class="text-right">
               <template v-if="request.statusId === statuses.pending">
-                <Button size="sm" :disabled="busy" @click="decide(request, 'approve')">
+                <Button
+                  v-if="request.startDate > today"
+                  size="sm"
+                  class="mr-2"
+                  :disabled="busy"
+                  @click="decide(request, 'approve')"
+                >
                   Approve
                 </Button>
                 <Button
                   variant="destructive"
                   size="sm"
-                  class="ml-2"
                   :disabled="busy"
                   @click="startReject(request)"
                 >
