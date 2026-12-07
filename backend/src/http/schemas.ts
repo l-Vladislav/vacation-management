@@ -23,7 +23,11 @@ export const loginSchema = z.object({
 export const requestSchema = z.object({
   startDate: date('Start date'),
   endDate: date('End date'),
-  reason: z.string().max(500, { error: 'Reason is limited to 500 characters' }).optional(),
+  reason: z
+    .string()
+    .max(500, { error: 'Reason is limited to 500 characters' })
+    .nullable()
+    .optional(),
   substituteId: z
     .number({ error: 'Invalid substitute' })
     .int({ error: 'Invalid substitute' })

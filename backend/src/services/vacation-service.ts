@@ -11,7 +11,7 @@ import type { UserFinder } from './user-service'
 export type RequestInput = {
   startDate: string
   endDate: string
-  reason?: string
+  reason?: string | null
   substituteId?: number | null
 }
 export type NewRequest = Pick<
